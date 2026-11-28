@@ -1,16 +1,13 @@
-
-
 <script setup>
 import { computed, onMounted, onBeforeUnmount, ref } from 'vue'
 import { useRouter } from 'vue-router'
-import { useI18n } from 'vue-i18n'
+import { lang } from '../../i18n'
 import WaveMark from '../../components/WaveMark.vue'
 
 const router = useRouter()
-const { locale } = useI18n({ useScope: 'global' })
 
 const phase = ref('splash')
-const isArabic = computed(() => locale.value === 'ar')
+const isArabic = computed(() => lang.value === 'ar')
 
 let timer
 
@@ -255,8 +252,6 @@ function openRegister() {
   opacity: .7;
 }
 
-/* Logo animation screen */
-
 .splash-screen {
   position: relative;
   display: flex;
@@ -401,8 +396,6 @@ function openRegister() {
   background: #edb3d1;
   animation-delay: .3s;
 }
-
-/* Welcome screen */
 
 .welcome-screen {
   display: flex;
@@ -779,8 +772,6 @@ function openRegister() {
   letter-spacing: 1.3px;
 }
 
-/* Screen transition */
-
 .screen-enter-active,
 .screen-leave-active {
   transition: opacity .4s ease, transform .4s ease;
@@ -852,8 +843,6 @@ function openRegister() {
   from { opacity: 0; transform: translateY(15px); }
   to { opacity: 1; transform: translateY(0); }
 }
-
-/* Responsive */
 
 @media (max-width: 850px) {
   .welcome-screen {

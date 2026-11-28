@@ -1,22 +1,17 @@
-
 <script setup>
 import { reactive, ref, computed } from 'vue'
 import { useRouter } from 'vue-router'
-import { useI18n } from 'vue-i18n'
+import { lang, t } from '../../i18n'
 import AppButton from '../../components/AppButton.vue'
 import TextField from '../../components/TextField.vue'
 
 const router = useRouter()
-const { t, locale } = useI18n({ useScope: 'global' })
 
-// Backend API URL
-const API_BASE = (
-  import.meta.env.VITE_API_URL || 'http://localhost:5000/api'
-).replace(/\/+$/, '')
+const rawApiUrl = (import.meta.env.VITE_API_URL || 'http://localhost:5000').replace(/\/+$/, '')
+const API_BASE = rawApiUrl.endsWith('/api') ? rawApiUrl : `${rawApiUrl}/api`
 
-// Account roles: Arabic and English
 const roles = computed(() => {
-  const isArabic = locale.value === 'ar'
+  const isArabic = lang.value === 'ar'
 
   return [
     {
@@ -48,7 +43,6 @@ const errors = ref({})
 const loading = ref(false)
 const serverError = ref('')
 
-// Password strength requirements
 const passwordRules = computed(() => [
   {
     label: 'At least 8 characters',
@@ -73,14 +67,14 @@ const passwordRules = computed(() => [
 ])
 
 const isPasswordStrong = computed(() =>
-  passwordRules.value.every(rule => rule.valid)
+  passwordRules.value.every((rule) => rule.valid)
 )
 
 function validate() {
   const e = {}
 
   if (form.name.trim().length < 2) {
-    e.name = t('register.errors.name')
+    e.name = t('Enter your full name.')
   }
 
   if (form.role === 'patient') {
@@ -97,7 +91,7 @@ function validate() {
   }
 
   if (!/^\S+@\S+\.\S+$/.test(form.email.trim())) {
-    e.email = t('register.errors.email')
+    e.email = t('Enter a valid email address.')
   }
 
   if (!isPasswordStrong.value) {
@@ -105,11 +99,11 @@ function validate() {
   }
 
   if (form.confirm !== form.password) {
-    e.confirm = t('register.errors.confirm')
+    e.confirm = t('Passwords do not match.')
   }
 
   if (!form.consent) {
-    e.consent = 'You must agree to the Privacy Policy and Terms to continue.'
+    e.consent = t('Please accept the privacy policy to continue.')
   }
 
   errors.value = e
@@ -155,7 +149,6 @@ async function submit() {
       )
     }
 
-    // Registration succeeded. Email verification is required before login.
     router.push({
       name: 'verify-email',
       query: {
@@ -175,11 +168,8 @@ async function submit() {
 </script>
 
 <template>
-  <div class="auth-split-page">
-
-    <!-- Left Sidebar -->
+  <div class="auth-split-page" :dir="lang === 'ar' ? 'rtl' : 'ltr'">
     <div class="auth-sidebar">
-
       <div class="brand-header">
         <span class="brand-title">StutterCare AI</span>
       </div>
@@ -222,31 +212,25 @@ async function submit() {
       <div class="sidebar-footer">
         <span class="footer-tag">AI Speech Engine</span>
       </div>
-
     </div>
 
-    <!-- Registration Form -->
     <div class="auth-form-container">
-
       <div class="auth-form-card">
-
         <button
           type="button"
           class="back-btn"
           @click="router.back()"
         >
-          ← {{ t('common.back') }}
+          ← {{ t('Back') }}
         </button>
 
-        <h1>{{ t('register.title') }}</h1>
+        <h1>{{ t('Create your account') }}</h1>
 
         <form novalidate @submit.prevent="submit">
-
-          <!-- Account Roles -->
           <div
             class="roles"
             role="radiogroup"
-            :aria-label="t('register.accountType')"
+            :aria-label="t('Account type')"
           >
             <button
               v-for="r in roles"
@@ -262,45 +246,40 @@ async function submit() {
           </div>
 
           <div class="stack fields">
-
             <TextField
               v-model="form.name"
-              :label="t('register.fullName')"
+              :label="t('Full name')"
               :error="errors.name"
             />
 
             <TextField
               v-if="form.role === 'patient'"
               v-model="form.age"
-              label="Age"
+              :label="t('Age')"
               type="number"
               :error="errors.age"
             />
 
             <TextField
               v-model="form.email"
-              :label="t('register.email')"
+              :label="t('Email')"
               type="email"
               :error="errors.email"
             />
 
-            <!-- Password -->
             <TextField
               v-model="form.password"
-              :label="t('register.password')"
+              :label="t('Password')"
               type="password"
               :error="errors.password"
             />
 
-            <!-- Password Requirements -->
             <div class="password-help" aria-live="polite">
-
               <p class="password-help-title">
                 Password must include:
               </p>
 
               <ul class="password-rules">
-
                 <li
                   v-for="(rule, index) in passwordRules"
                   :key="index"
@@ -312,7 +291,6 @@ async function submit() {
 
                   {{ rule.label }}
                 </li>
-
               </ul>
 
               <p
@@ -321,20 +299,16 @@ async function submit() {
               >
                 Strong password! All requirements are met.
               </p>
-
             </div>
 
-            <!-- Confirm Password -->
             <TextField
               v-model="form.confirm"
-              :label="t('register.confirmPassword')"
+              :label="t('Confirm password')"
               type="password"
               :error="errors.confirm"
             />
-
           </div>
 
-          <!-- Privacy Consent -->
           <div class="consent-section">
             <label class="consent-label">
               <input
@@ -352,7 +326,6 @@ async function submit() {
             </p>
           </div>
 
-          <!-- Backend Error -->
           <div
             v-if="serverError"
             class="server-error"
@@ -366,22 +339,19 @@ async function submit() {
             class="submit-btn"
             :disabled="loading"
           >
-            {{ loading ? 'Creating account...' : t('register.submit') }}
+            {{ loading ? 'Creating account...' : t('Create account') }}
           </AppButton>
 
           <p class="muted foot">
-            {{ t('register.haveAccount') }}
+            {{ t('Have an account?') }}
 
             <RouterLink class="link" to="/login">
-              {{ t('register.logIn') }}
+              {{ t('Log in') }}
             </RouterLink>
           </p>
-
         </form>
-
       </div>
     </div>
-
   </div>
 </template>
 
@@ -543,7 +513,6 @@ async function submit() {
   font-size: 0.82rem;
 }
 
-/* Form */
 .auth-form-container {
   flex: 1;
   display: flex;
@@ -613,7 +582,6 @@ h1 {
   margin-bottom: 20px;
 }
 
-/* Password requirements styling */
 .password-help {
   background: #fbfaff;
   border: 1px solid #e2d9f7;

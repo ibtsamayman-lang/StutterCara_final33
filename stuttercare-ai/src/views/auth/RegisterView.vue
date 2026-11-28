@@ -1,3 +1,372 @@
+<script setup>
+import { reactive, ref, computed } from 'vue'
+import { useRouter } from 'vue-router'
+import { lang, t } from '../../i18n'
+import AppButton from '../../components/AppButton.vue'
+import TextField from '../../components/TextField.vue'
+
+const router = useRouter()
+
+// Backend API URL
+const API_BASE = (
+  import.meta.env.VITE_API_URL || 'http://localhost:5000/api'
+).replace(/\/+$/, '')
+
+// Account roles: Arabic and English
+const roles = computed(() => {
+  const isArabic = lang.value === 'ar'
+
+  return [
+    {
+      id: 'patient',
+      label: isArabic ? 'أنا مريض' : 'I am a patient'
+    },
+    {
+      id: 'parent',
+      label: isArabic ? 'أنا ولي أمر' : 'I am a parent'
+    },
+    {
+      id: 'therapist',
+      label: isArabic ? 'أنا أخصائي تخاطب' : 'I am a therapist'
+    }
+  ]
+})
+
+const form = reactive({
+  name: '',
+  age: '',
+  email: '',
+  password: '',
+  confirm: '',
+  role: 'patient',
+  consent: false
+})
+
+const errors = ref({})
+const loading = ref(false)
+const serverError = ref('')
+
+// Password strength requirements
+const passwordRules = computed(() => [
+  {
+    label: 'At least 8 characters',
+    valid: form.password.length >= 8
+  },
+  {
+    label: 'One uppercase letter (A-Z)',
+    valid: /[A-Z]/.test(form.password)
+  },
+  {
+    label: 'One lowercase letter (a-z)',
+    valid: /[a-z]/.test(form.password)
+  },
+  {
+    label: 'One number (0-9)',
+    valid: /[0-9]/.test(form.password)
+  },
+  {
+    label: 'One special character (@, #, !, etc.)',
+    valid: /[^A-Za-z0-9\s]/.test(form.password)
+  }
+])
+
+const isPasswordStrong = computed(() =>
+  passwordRules.value.every(rule => rule.valid)
+)
+
+function validate() {
+  const e = {}
+
+  if (form.name.trim().length < 2) {
+    e.name = t('Enter your full name.')
+  }
+
+  if (form.role === 'patient') {
+    const age = Number(form.age)
+
+    if (
+      form.age === '' ||
+      !Number.isInteger(age) ||
+      age < 3 ||
+      age > 100
+    ) {
+      e.age = 'Enter an age between 3 and 100.'
+    }
+  }
+
+  if (!/^\S+@\S+\.\S+$/.test(form.email.trim())) {
+    e.email = t('Enter a valid email address.')
+  }
+
+  if (!isPasswordStrong.value) {
+    e.password = 'Please meet all password requirements below.'
+  }
+
+  if (form.confirm !== form.password) {
+    e.confirm = t('Passwords do not match.')
+  }
+
+  if (!form.consent) {
+    e.consent = 'You must agree to the Privacy Policy and Terms to continue.'
+  }
+
+  errors.value = e
+
+  return Object.keys(e).length === 0
+}
+
+async function submit() {
+  serverError.value = ''
+
+  if (loading.value || !validate()) return
+
+  loading.value = true
+
+  try {
+    const payload = {
+      name: form.name.trim(),
+      email: form.email.trim().toLowerCase(),
+      password: form.password,
+      role: form.role,
+      consent: true
+    }
+
+    if (form.role === 'patient') {
+      payload.age = Number(form.age)
+    }
+
+    const response = await fetch(`${API_BASE}/auth/register`, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json'
+      },
+      body: JSON.stringify(payload)
+    })
+
+    const data = await response.json().catch(() => ({}))
+
+    if (!response.ok) {
+      throw new Error(
+        data.message ||
+        data.error ||
+        'Registration failed. Please check your information and try again.'
+      )
+    }
+
+    router.push({
+      name: 'verify-email',
+      query: {
+        email: data.email || payload.email
+      }
+    })
+  } catch (error) {
+    console.error('Registration error:', error)
+
+    serverError.value =
+      error.message ||
+      'Could not connect to the server. Please make sure the backend is running.'
+  } finally {
+    loading.value = false
+  }
+}
+</script>
+
+<template>
+  <div class="auth-split-page">
+    <!-- Left Sidebar -->
+    <div class="auth-sidebar">
+      <div class="brand-header">
+        <span class="brand-title">StutterCare AI</span>
+      </div>
+
+      <div class="visual-hero-art">
+        <div class="orbit-circle"></div>
+
+        <div class="sparkle star-1">✦</div>
+        <div class="sparkle star-2">✧</div>
+        <div class="sparkle star-3">✦</div>
+
+        <div class="audio-card-box">
+          <div class="wave-bars">
+            <span class="p"></span>
+            <span class="y"></span>
+            <span class="p"></span>
+            <span class="y"></span>
+            <span class="p"></span>
+            <span class="y"></span>
+            <span class="p"></span>
+            <span class="y"></span>
+            <span class="p"></span>
+            <span class="y"></span>
+            <span class="p"></span>
+          </div>
+        </div>
+
+        <div class="mini-heart-badge">
+          <span>❤</span>
+        </div>
+      </div>
+
+      <div class="sidebar-content">
+        <h2>
+          Start your journey toward fluent speech and greater confidence
+        </h2>
+        <p>A safe space for your voice and progress.</p>
+      </div>
+
+      <div class="sidebar-footer">
+        <span class="footer-tag">AI Speech Engine</span>
+      </div>
+    </div>
+
+    <!-- Registration Form -->
+    <div class="auth-form-container">
+      <div class="auth-form-card">
+        <button
+          type="button"
+          class="back-btn"
+          @click="router.back()"
+        >
+          ← {{ t('Back') }}
+        </button>
+
+        <h1>{{ t('Create your account') }}</h1>
+
+        <form novalidate @submit.prevent="submit">
+          <!-- Account Roles -->
+          <div
+            class="roles"
+            role="radiogroup"
+            :aria-label="t('Account type')"
+          >
+            <button
+              v-for="r in roles"
+              :key="r.id"
+              type="button"
+              role="radio"
+              :aria-checked="form.role === r.id"
+              :class="{ on: form.role === r.id }"
+              @click="form.role = r.id"
+            >
+              {{ r.label }}
+            </button>
+          </div>
+
+          <div class="stack fields">
+            <TextField
+              v-model="form.name"
+              :label="t('Full name')"
+              :error="errors.name"
+            />
+
+            <TextField
+              v-if="form.role === 'patient'"
+              v-model="form.age"
+              label="Age"
+              type="number"
+              :error="errors.age"
+            />
+
+            <TextField
+              v-model="form.email"
+              :label="t('Email')"
+              type="email"
+              :error="errors.email"
+            />
+
+            <!-- Password -->
+            <TextField
+              v-model="form.password"
+              :label="t('Password')"
+              type="password"
+              :error="errors.password"
+            />
+
+            <!-- Password Requirements -->
+            <div class="password-help" aria-live="polite">
+              <p class="password-help-title">
+                Password must include:
+              </p>
+
+              <ul class="password-rules">
+                <li
+                  v-for="(rule, index) in passwordRules"
+                  :key="index"
+                  :class="{ met: rule.valid }"
+                >
+                  <span class="rule-icon">
+                    {{ rule.valid ? '✓' : '○' }}
+                  </span>
+
+                  {{ rule.label }}
+                </li>
+              </ul>
+
+              <p
+                v-if="isPasswordStrong"
+                class="password-success"
+              >
+                Strong password! All requirements are met.
+              </p>
+            </div>
+
+            <!-- Confirm Password -->
+            <TextField
+              v-model="form.confirm"
+              :label="t('Confirm password')"
+              type="password"
+              :error="errors.confirm"
+            />
+          </div>
+
+          <!-- Privacy Consent -->
+          <div class="consent-section">
+            <label class="consent-label">
+              <input
+                v-model="form.consent"
+                type="checkbox"
+              />
+
+              <span>
+                I agree to the Privacy Policy and Terms of Service.
+              </span>
+            </label>
+
+            <p v-if="errors.consent" class="consent-error">
+              {{ errors.consent }}
+            </p>
+          </div>
+
+          <!-- Backend Error -->
+          <div
+            v-if="serverError"
+            class="server-error"
+            role="alert"
+          >
+            {{ serverError }}
+          </div>
+
+          <AppButton
+            type="submit"
+            class="submit-btn"
+            :disabled="loading"
+          >
+            {{ loading ? 'Creating account...' : t('Create account') }}
+          </AppButton>
+
+          <p class="muted foot">
+            {{ t('Have an account?') }}
+
+            <RouterLink class="link" to="/login">
+              {{ t('Log in') }}
+            </RouterLink>
+          </p>
+        </form>
+      </div>
+    </div>
+  </div>
+</template>
+
 <style scoped>
 .auth-split-page {
   display: flex;

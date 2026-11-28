@@ -16,26 +16,41 @@ const busy = ref(false)
 
 async function submit() {
   formError.value = ''
+  const cleanEmail = form.email.trim().toLowerCase()
   const e = {}
-  if (!/^\S+@\S+\.\S+$/.test(form.email)) e.email = 'Enter a valid email address.'
-  if (!form.password) e.password = 'Enter your password.'
+  if (!/^\S+@\S+\.\S+$/.test(cleanEmail)) e.email = t('Enter a valid email address.')
+  if (!form.password) e.password = t('Enter your password.')
   errors.value = e
   if (Object.keys(e).length || busy.value) return
   busy.value = true
   try {
-    const res = await api('/auth/login', { method: 'POST', auth: false, body: { email: form.email, password: form.password } })
+    const res = await api('/auth/login', {
+      method: 'POST',
+      auth: false,
+      body: { email: cleanEmail, password: form.password }
+    })
     await completeAuth(res)
     router.push(res.user.role === 'patient' && !res.user.track ? '/track' : homeFor(res.user))
   } catch (err) {
-    if (err.code === 'EMAIL_NOT_VERIFIED') return router.push({ path: '/verify', query: { email: err.data.email, wait: err.data.resendIn } })
-    formError.value = err.message
-  } finally { busy.value = false }
+    if (err?.code === 'EMAIL_NOT_VERIFIED') {
+      return router.push({
+        path: '/verify',
+        query: {
+          email: err?.data?.email || cleanEmail,
+          ...(err?.data?.resendIn ? { wait: err.data.resendIn } : {})
+        }
+      })
+    }
+    formError.value = err?.message || 'Could not log in. Please try again.'
+  } finally {
+    busy.value = false
+  }
 }
 </script>
 
 <template>
   <form class="screen" novalidate @submit.prevent="submit">
-    <button type="button" class="back" @click="router.push('/welcome')">{{ t('Back') }}</button>
+    <button type="button" class="back" @click="router.push('/welcome')">← {{ t('Back') }}</button>
     <h1>{{ t('Welcome back') }}</h1>
     <p class="muted intro">{{ t('Log in to continue today\'s practice.') }}</p>
     <p v-if="route.query.reset" class="ok" role="status">{{ t('Password updated. Please log in.') }}</p>

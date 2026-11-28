@@ -17,13 +17,40 @@ import ttsRoutes from "./routes/tts.js";
 
 if (config.dnsServers.length) dns.setServers(config.dnsServers);
 
+const allowedOrigins = new Set([
+  ...(config.clientOrigins || []).map((o) => o.trim().replace(/\/+$/, "")),
+  "https://stuttercareai.vercel.app",
+  "https://stuttercareai-git-main-stutter-care-ai.vercel.app",
+]);
+
+const isAllowedOrigin = (origin) => {
+  if (!origin) return true;
+  const normalized = origin.trim().replace(/\/+$/, "");
+  if (allowedOrigins.has(normalized)) return true;
+  try {
+    const { hostname, protocol } = new URL(normalized);
+    if (protocol === "https:" && hostname.endsWith(".vercel.app")) {
+      return true;
+    }
+  } catch {
+    return false;
+  }
+  return false;
+};
+
 export const app = express();
 app.set("trust proxy", 1); // correct client IP behind Render / Railway / Nginx
 app.disable("x-powered-by");
 app.use(helmet());
 app.use(
   cors({
-    origin: (origin, cb) => cb(null, !origin || config.clientOrigins.includes(origin)),
+    origin: (origin, cb) => {
+      if (isAllowedOrigin(origin)) {
+        return cb(null, true);
+      }
+      return cb(new Error(`CORS blocked for origin: ${origin}`));
+    },
+    credentials: true,
   })
 );
 app.use(express.json({ limit: "100kb" }));
@@ -45,6 +72,9 @@ app.use("/api", (_req, res) => res.status(404).json({ message: "Not found" }));
 // Last-resort error handler (Express 5 forwards async errors here).
 // eslint-disable-next-line no-unused-vars
 app.use((err, _req, res, _next) => {
+  if (err.message?.startsWith("CORS blocked")) {
+    return res.status(403).json({ message: err.message });
+  }
   if (err.type === "entity.parse.failed") return res.status(400).json({ message: "Invalid JSON" });
   if (err.type === "entity.too.large") return res.status(413).json({ message: "Request too large" });
   console.error("UNHANDLED:", err);

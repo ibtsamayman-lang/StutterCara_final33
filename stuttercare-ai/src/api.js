@@ -170,4 +170,3 @@ export async function apiBlob(path, body) {
 
   return res.blob()
 }
-```

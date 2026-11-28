@@ -27,6 +27,7 @@ export function setLang(l) {
   try { localStorage.setItem(KEY, lang.value) } catch { /* ignore */ }
   apply()
 }
+export const setLanguage = setLang
 export const toggleLang = () => setLang(lang.value === 'ar' ? 'en' : 'ar')
 export const speechLang = () => (lang.value === 'ar' ? 'ar-EG' : 'en-US')
 

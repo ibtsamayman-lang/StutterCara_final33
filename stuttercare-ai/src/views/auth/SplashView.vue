@@ -1,13 +1,18 @@
 <script setup>
-import { computed, onMounted, onBeforeUnmount, ref } from 'vue'
+import { computed, onMounted, onBeforeUnmount, ref, watchEffect } from 'vue'
 import { useRouter } from 'vue-router'
-import { lang } from '../../i18n'
+import { lang, setLanguage } from '../../i18n'
 import WaveMark from '../../components/WaveMark.vue'
 
 const router = useRouter()
 
 const phase = ref('splash')
 const isArabic = computed(() => lang.value === 'ar')
+
+watchEffect(() => {
+  document.documentElement.lang = isArabic.value ? 'ar' : 'en'
+  document.documentElement.dir = isArabic.value ? 'rtl' : 'ltr'
+})
 
 let timer
 
@@ -43,6 +48,10 @@ const text = computed(() =>
       }
 )
 
+function switchLang(nextLang) {
+  setLanguage(nextLang)
+}
+
 onMounted(() => {
   timer = setTimeout(() => {
     phase.value = 'welcome'
@@ -66,6 +75,26 @@ function openRegister() {
   <main class="entry-page" :dir="isArabic ? 'rtl' : 'ltr'">
     <div class="ambient ambient-one"></div>
     <div class="ambient ambient-two"></div>
+
+    <!-- Language Switcher (Arabic / English) -->
+    <div class="lang-switcher" role="group" aria-label="Language switcher">
+      <button
+        type="button"
+        class="lang-btn"
+        :class="{ active: isArabic }"
+        @click="switchLang('ar')"
+      >
+        عربي
+      </button>
+      <button
+        type="button"
+        class="lang-btn"
+        :class="{ active: !isArabic }"
+        @click="switchLang('en')"
+      >
+        EN
+      </button>
+    </div>
 
     <Transition name="screen" mode="out-in">
       <!-- First screen: animated logo -->
@@ -226,6 +255,41 @@ function openRegister() {
 
 .entry-page * {
   box-sizing: border-box;
+}
+
+.lang-switcher {
+  position: fixed;
+  top: 18px;
+  inset-inline-end: clamp(16px, 4vw, 48px);
+  z-index: 40;
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 4px;
+  border: 1px solid #eadcf7;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.9);
+  box-shadow: 0 8px 22px rgba(90, 65, 126, 0.09);
+  backdrop-filter: blur(10px);
+}
+
+.lang-btn {
+  border: 0;
+  border-radius: 999px;
+  padding: 6px 12px;
+  background: transparent;
+  color: #604b80;
+  font-family: inherit;
+  font-size: 11px;
+  font-weight: 850;
+  cursor: pointer;
+  transition: background 0.2s ease, color 0.2s ease;
+}
+
+.lang-btn.active {
+  background: linear-gradient(105deg, #9480dc, #af98e8);
+  color: #ffffff;
+  box-shadow: 0 4px 12px rgba(132, 105, 196, 0.22);
 }
 
 .ambient {

@@ -1,91 +1,204 @@
-
 <script setup>
-import { computed, onBeforeUnmount, ref } from 'vue'
+import {
+  computed,
+  onBeforeUnmount,
+  ref,
+  nextTick
+} from 'vue'
+
 import { useI18n } from 'vue-i18n'
 import PageHeader from '../../components/PageHeader.vue'
 import { setLanguage } from '../../i18n'
 import { session } from '../../stores/session'
 
 const { locale } = useI18n({ useScope: 'global' })
-const lang = computed(() => locale.value === 'ar' ? 'ar' : 'en')
+
+const lang = computed(() =>
+  locale.value === 'ar' ? 'ar' : 'en'
+)
 
 const ui = computed(() => lang.value === 'ar' ? {
   title: 'أركان - صديق الكلام',
   subtitle: 'نتكلم ونتدرب مع بعض براحتنا',
+
   arabic: 'العربية',
   english: 'English',
+
   name: 'أركان',
   role: 'مساعد تدريب الكلام',
-  greeting: 'أهلًا بيك! أنا أركان. نقدر نتكلم ونتدرب سوا. خد وقتك، ومش لازم تتكلم بسرعة.',
+
+  greeting: 'أهلًا يا بطل! أنا أركان. هنلعب ونتدرب على الكلام مع بعض. خد وقتك، وأنا معاكي خطوة بخطوة.',
+
   promptTitle: 'كلمة التدريب',
   listen: 'اسمع الكلمة',
   talk: 'اتكلم مع أركان',
+
   listening: 'أركان بيسمعك...',
+  analyzing: 'أركان بيحلل محاولتك...',
   thinking: 'أركان بيفكر وبيجهز الرد...',
-  next: 'كلمة جديدة',
+
+  next: 'الكلمة التالية',
+  restart: 'ابدأ من جديد',
+
   heard: 'إنت قلت',
+  attempts: 'عدد المحاولات',
+  successes: 'المحاولات الناجحة',
+
   practiceReply: 'كلمة التدريب هي',
+  newWord: 'الكلمة الجديدة هي',
+
   word1: 'تفاحة',
   word2: 'سيارة',
   word3: 'شمس',
   word4: 'كرة',
   word5: 'فراشة',
-  micUnavailable: 'التعرف على الكلام مش متاح في المتصفح ده. جرّب Chrome أو Edge.',
+
+  micUnavailable: 'التعرف على الكلام مش متاح في المتصفح ده. جرب Chrome أو Edge.',
   micDenied: 'المتصفح منع استخدام الميكروفون. راجع إذن الميكروفون.',
-  micError: 'حصلت مشكلة أثناء الاستماع. جرّب تاني.',
+  micError: 'حصلت مشكلة أثناء الاستماع. جرب تاني.',
   noSpeech: 'ما وصلنيش كلام واضح. خد وقتك وجرب تاني.',
   speechUnavailable: 'تشغيل الصوت مش متاح في المتصفح الحالي.',
   networkError: 'تعذر الاتصال بخدمة التعرف على الكلام. تأكد من الإنترنت.',
-  reminder: 'كل محاولة مهمة. مش لازم تتكلم بسرعة أو من غير أي توقف.',
+
   loginRequired: 'لازم تسجل الدخول الأول عشان تتكلم مع أركان.',
-  aiUnavailable: 'خدمة الذكاء الاصطناعي مش متاحة حاليًا. حاول تاني بعد شوية.',
-  connectionError: 'مش قادر أوصل للسيرفر. تأكد إن الـ Backend شغال.',
-  responseError: 'حصلت مشكلة أثناء تجهيز الرد. حاول تاني.',
+  aiUnavailable: 'خدمة الذكاء الاصطناعي مش متاحة حاليًا.',
+  connectionError: 'مش قادر أوصل للسيرفر. تأكد إن Backend شغال.',
+  responseError: 'حصلت مشكلة أثناء تجهيز الرد.',
   timeoutError: 'الرد أخد وقت طويل. جرب مرة تانية.',
-  newWord: 'الكلمة الجديدة هي',
-  listeningStatus: 'أركان بيسمعك...',
-  ready: 'أركان جاهز يسمعك',
   error401: 'انتهت جلسة تسجيل الدخول. سجل الدخول مرة تانية.',
-  privacy: 'تدريب وممارسة، وليس تشخيصًا طبيًا أو تقييمًا سريريًا.'
+
+  ready: 'أركان جاهز يسمعك',
+
+  encouragement1: 'محاولة جميلة! يلا نجرب تاني.',
+  encouragement2: 'شاطر! أنت بتتحسن مع كل محاولة.',
+  encouragement3: 'ممتاز! قربنا نوصل.',
+  success: 'برافو عليك! نطقت الكلمة بشكل صحيح.',
+  completed: 'رائع! نجحت في التدريب على الكلمة دي 3 مرات!',
+  retry: 'ولا يهمك! خلينا نسمع الكلمة مرة تانية ونجرب مع بعض.',
+
+  focus: 'تعالى نركز في الكلمة ونقولها بهدوء.',
+  slow: 'اسمعني وأنا بقول الكلمة ببطء.',
+  repeat: 'دلوقتي دورك. حاول تقول الكلمة.',
+  tryAgain: 'جرب مرة كمان، وأنا معاكي.',
+
+  reminder: 'كل محاولة مهمة. مش لازم تتكلم بسرعة أو من غير أي توقف.',
+  privacy: 'تدريب وممارسة فقط، وليس تشخيصًا طبيًا أو تقييمًا سريريًا.',
+
+  progress: 'تقدمك في التدريب',
+  completedWords: 'كلمات أكملتها',
+
+  startPractice: 'ابدأ التدريب',
+  reset: 'إعادة التدريب',
+
+  correct: 'محاولة ناجحة',
+  incorrect: 'خلينا نجرب تاني',
+
+  microphone: 'اضغط وتكلم',
+  stop: 'إيقاف',
+
+  repeatWord: 'اسمع الكلمة تاني',
+
+  stages: {
+    ready: 'جاهز للتدريب',
+    listening: 'أسمعك دلوقتي',
+    analyzing: 'بحلل المحاولة',
+    feedback: 'تعالى نتدرب',
+    completed: 'أحسنت!'
+  }
+
 } : {
   title: 'Arkan - Speech Buddy',
   subtitle: 'Let’s talk and practice together at your own pace',
+
   arabic: 'العربية',
   english: 'English',
+
   name: 'Arkan',
   role: 'Speech Practice Buddy',
-  greeting: 'Hi! I’m Arkan. We can talk and practice together. Take your time. You do not need to speak quickly.',
+
+  greeting: 'Hi, little champion! I am Arkan. We will practice speaking together. Take your time. I am here with you.',
+
   promptTitle: 'Practice word',
   listen: 'Hear the word',
   talk: 'Talk to Arkan',
+
   listening: 'Arkan is listening...',
+  analyzing: 'Arkan is analyzing your attempt...',
   thinking: 'Arkan is thinking...',
-  next: 'New word',
+
+  next: 'Next word',
+  restart: 'Start again',
+
   heard: 'You said',
+  attempts: 'Attempts',
+  successes: 'Successful attempts',
+
   practiceReply: 'Our practice word is',
+  newWord: 'Our new word is',
+
   word1: 'Apple',
   word2: 'Car',
   word3: 'Sun',
   word4: 'Ball',
   word5: 'Butterfly',
-  micUnavailable: 'Speech recognition is unavailable in this browser. Try Chrome or Edge.',
-  micDenied: 'The browser did not allow microphone access. Check microphone permissions.',
-  micError: 'There was a problem while listening. Please try again.',
-  noSpeech: 'I could not detect clear speech. Take your time and try again.',
-  speechUnavailable: 'Audio playback is unavailable in this browser.',
-  networkError: 'Could not connect to speech recognition. Check your internet connection.',
-  reminder: 'Every attempt matters. You do not need to speak quickly or avoid every pause.',
+
+  micUnavailable: 'Speech recognition is unavailable. Try Chrome or Edge.',
+  micDenied: 'Microphone access was denied. Check your browser permissions.',
+  micError: 'There was a problem while listening. Try again.',
+  noSpeech: 'I could not hear clear speech. Take your time and try again.',
+  speechUnavailable: 'Audio playback is unavailable.',
+  networkError: 'Could not connect to speech recognition.',
+
   loginRequired: 'Please sign in first to talk to Arkan.',
-  aiUnavailable: 'The AI service is currently unavailable. Please try again later.',
-  connectionError: 'Could not connect to the server. Make sure the backend is running.',
-  responseError: 'Something went wrong while preparing the reply. Please try again.',
-  timeoutError: 'The response took too long. Please try again.',
-  newWord: 'Our new word is',
-  listeningStatus: 'Arkan is listening...',
-  ready: 'Arkan is ready to listen',
+  aiUnavailable: 'The AI service is currently unavailable.',
+  connectionError: 'Could not connect to the backend.',
+  responseError: 'Something went wrong while preparing the reply.',
+  timeoutError: 'The response took too long.',
   error401: 'Your login session has expired. Please sign in again.',
-  privacy: 'Practice and support only. This is not a medical diagnosis or clinical assessment.'
+
+  ready: 'Arkan is ready to listen',
+
+  encouragement1: 'Nice try! Let us try again.',
+  encouragement2: 'Great! You are improving.',
+  encouragement3: 'Excellent! You are getting closer.',
+  success: 'Well done! You pronounced the word correctly.',
+  completed: 'Amazing! You completed three successful attempts!',
+  retry: 'That is okay! Let us listen again and practice together.',
+
+  focus: 'Let us focus on the word and say it slowly.',
+  slow: 'Listen to me saying the word slowly.',
+  repeat: 'Now it is your turn. Try saying the word.',
+  tryAgain: 'Try one more time. I am here with you.',
+
+  reminder: 'Every attempt matters. You do not need to speak quickly.',
+  privacy: 'Practice and support only. This is not a medical diagnosis or clinical assessment.',
+
+  progress: 'Practice progress',
+  completedWords: 'Completed words',
+
+  startPractice: 'Start practice',
+  reset: 'Restart practice',
+
+  correct: 'Successful attempt',
+  incorrect: 'Let us try again',
+
+  microphone: 'Tap and speak',
+  stop: 'Stop',
+
+  repeatWord: 'Hear the word again',
+
+  stages: {
+    ready: 'Ready to practice',
+    listening: 'Listening to you',
+    analyzing: 'Analyzing attempt',
+    feedback: 'Let us practice',
+    completed: 'Well done!'
+  }
 })
+
+// ============================================
+// WORDS
+// ============================================
 
 const words = computed(() => [
   ui.value.word1,
@@ -96,26 +209,83 @@ const words = computed(() => [
 ])
 
 const wordIndex = ref(0)
-const currentWord = computed(() => words.value[wordIndex.value])
+
+const currentWord = computed(() =>
+  words.value[wordIndex.value]
+)
+
+// ============================================
+// PRACTICE STATE
+// ============================================
+
+const REQUIRED_SUCCESSES = 3
+
+const practice = ref({
+  attempts: 0,
+  successfulAttempts: 0,
+  completedWords: 0,
+  isCompleted: false
+})
+
+const stage = ref('ready')
 
 const messages = ref([])
+
 const listening = ref(false)
 const speaking = ref(false)
 const thinking = ref(false)
-const statusMessage = ref('')
-const transcript = ref('')
-const busy = computed(() => listening.value || thinking.value)
 
-let recognition = null
+const transcript = ref('')
+const statusMessage = ref('')
+
+const busy = computed(() =>
+  listening.value || thinking.value
+)
+
+const progress = computed(() =>
+  Math.min(
+    100,
+    (practice.value.successfulAttempts /
+      REQUIRED_SUCCESSES) * 100
+  )
+)
+
+const stageText = computed(() => {
+  return ui.value.stages[stage.value]
+})
+
+// ============================================
+// AUDIO RECORDING
+// ============================================
+
+let mediaRecorder = null
+let audioChunks = []
+let audioStream = null
+let recordingTimeout = null
+let shouldUploadRecording = false
+
 let nextMessageId = 1
+
 let requestController = null
 let isUnmounted = false
 
-// Set VITE_API_URL in the frontend .env if your backend uses another address.
-const configuredApiUrl = import.meta.env.VITE_API_URL || 'http://localhost:5000/api'
-const apiBase = configuredApiUrl.replace(/\/+$/, '').endsWith('/api')
+// ============================================
+// API CONFIGURATION
+// ============================================
+
+const configuredApiUrl =
+  import.meta.env.VITE_API_URL ||
+  'http://localhost:5000/api'
+
+const apiBase = configuredApiUrl
+  .replace(/\/+$/, '')
+  .endsWith('/api')
   ? configuredApiUrl.replace(/\/+$/, '')
   : `${configuredApiUrl.replace(/\/+$/, '')}/api`
+
+// ============================================
+// AUTHENTICATION
+// ============================================
 
 function extractToken(value, depth = 0) {
   if (!value || depth > 4) return ''
@@ -131,7 +301,10 @@ function extractToken(value, depth = 0) {
     }
 
     try {
-      return extractToken(JSON.parse(trimmed), depth + 1)
+      return extractToken(
+        JSON.parse(trimmed),
+        depth + 1
+      )
     } catch {
       return ''
     }
@@ -145,13 +318,26 @@ function extractToken(value, depth = 0) {
     value.access_token ||
     value.jwt
 
-  if (typeof directToken === 'string' && directToken.trim()) {
+  if (
+    typeof directToken === 'string' &&
+    directToken.trim()
+  ) {
     return directToken.trim()
   }
 
-  for (const key of ['session', 'auth', 'user', 'data', 'result']) {
+  for (const key of [
+    'session',
+    'auth',
+    'user',
+    'data',
+    'result'
+  ]) {
     if (value[key]) {
-      const found = extractToken(value[key], depth + 1)
+      const found = extractToken(
+        value[key],
+        depth + 1
+      )
+
       if (found) return found
     }
   }
@@ -161,25 +347,37 @@ function extractToken(value, depth = 0) {
 
 function getAuthToken() {
   const fromSession = extractToken(session)
+
   if (fromSession) return fromSession
 
   try {
-    for (let i = 0; i < localStorage.length; i++) {
+    for (
+      let i = 0;
+      i < localStorage.length;
+      i++
+    ) {
       const key = localStorage.key(i)
+
       if (!key) continue
 
       if (/token|auth|session/i.test(key)) {
         const value = localStorage.getItem(key)
+
         const found = extractToken(value)
+
         if (found) return found
       }
     }
   } catch {
-    // Local storage may be unavailable in some browser contexts.
+    // Storage unavailable.
   }
 
   return ''
 }
+
+// ============================================
+// CHAT
+// ============================================
 
 function addMessage(role, text) {
   messages.value.push({
@@ -188,11 +386,54 @@ function addMessage(role, text) {
     text
   })
 
-  // Keep the visible conversation from growing without limit.
   if (messages.value.length > 50) {
     messages.value = messages.value.slice(-50)
   }
+
+  scrollChatToBottom()
 }
+
+async function scrollChatToBottom() {
+  await nextTick()
+
+  const chat = document.querySelector('.chat-window')
+
+  if (chat) {
+    chat.scrollTop = chat.scrollHeight
+  }
+}
+
+function getChatHistory() {
+  return messages.value
+    .slice(-12)
+    .map(message => ({
+      role:
+        message.role === 'coach'
+          ? 'assistant'
+          : 'user',
+
+      content: message.text
+    }))
+    .filter(message => message.content.trim())
+}
+
+// ============================================
+// TEXT NORMALIZATION
+// ============================================
+
+function normalizeWord(word) {
+  return String(word)
+    .trim()
+    .toLowerCase()
+    .replace(/[.,!?،؛؟"'`]/g, '')
+    .replace(/\s+/g, '')
+    .replace(/[ًٌٍَُِّْـ]/g, '')
+    .replace(/[أإآ]/g, 'ا')
+}
+
+// ============================================
+// SPEECH SYNTHESIS
+// ============================================
 
 function cancelSpeech() {
   if ('speechSynthesis' in window) {
@@ -202,24 +443,137 @@ function cancelSpeech() {
   speaking.value = false
 }
 
-function stopListening() {
-  if (recognition) {
-    const old = recognition
-    recognition = null
+function speak(text, onFinished) {
+  if (
+    !('speechSynthesis' in window) ||
+    typeof window.SpeechSynthesisUtterance ===
+      'undefined'
+  ) {
+    statusMessage.value =
+      ui.value.speechUnavailable
 
-    old.onresult = null
-    old.onerror = null
-    old.onend = null
+    return
+  }
 
-    try {
-      old.abort()
-    } catch {
-      // Recognition may already have stopped.
+  const synth = window.speechSynthesis
+
+  synth.cancel()
+
+  const isArabic = lang.value === 'ar'
+
+  const utterance =
+    new window.SpeechSynthesisUtterance(text)
+
+  const voices = synth.getVoices()
+
+  const arabicVoices = voices.filter(voice =>
+    /^ar([_-]|$)/i.test(voice.lang)
+  )
+
+  const selectedArabic =
+    arabicVoices.find(voice =>
+      /^ar[-_]EG/i.test(voice.lang)
+    ) ||
+    arabicVoices[0]
+
+  const selectedEnglish =
+    voices.find(voice =>
+      /^en[-_]US/i.test(voice.lang)
+    ) ||
+    voices.find(voice =>
+      /^en([_-]|$)/i.test(voice.lang)
+    )
+
+  const selectedVoice = isArabic
+    ? selectedArabic
+    : selectedEnglish
+
+  utterance.lang =
+    selectedVoice?.lang ||
+    (isArabic ? 'ar-EG' : 'en-US')
+
+  if (selectedVoice) {
+    utterance.voice = selectedVoice
+  }
+
+  utterance.rate = 0.85
+  utterance.pitch = 1
+
+  utterance.onstart = () => {
+    speaking.value = true
+  }
+
+  utterance.onend = () => {
+    speaking.value = false
+
+    if (onFinished) {
+      onFinished()
     }
   }
 
-  listening.value = false
+  utterance.onerror = () => {
+    speaking.value = false
+  }
+
+  synth.speak(utterance)
 }
+
+// ============================================
+// PRACTICE FEEDBACK
+// ============================================
+
+function getEncouragement() {
+  const count = practice.value.successfulAttempts
+
+  if (count === 1) {
+    return ui.value.encouragement1
+  }
+
+  if (count === 2) {
+    return ui.value.encouragement2
+  }
+
+  return ui.value.encouragement3
+}
+
+function evaluateAttempt(heardText) {
+  practice.value.attempts++
+
+  const expected = normalizeWord(currentWord.value)
+  const actual = normalizeWord(heardText)
+
+  if (expected === actual) {
+    practice.value.successfulAttempts++
+
+    if (
+      practice.value.successfulAttempts >=
+      REQUIRED_SUCCESSES
+    ) {
+      practice.value.isCompleted = true
+
+      practice.value.completedWords++
+
+      stage.value = 'completed'
+
+      return 'completed'
+    }
+
+    stage.value = 'feedback'
+
+    return 'correct'
+  }
+
+  // Incorrect recognition resets the success streak.
+  practice.value.successfulAttempts = 0
+
+  stage.value = 'feedback'
+
+  return 'retry'
+}
+
+// ============================================
+// AI CHAT
+// ============================================
 
 function cancelPendingRequest() {
   if (requestController) {
@@ -230,149 +584,51 @@ function cancelPendingRequest() {
   thinking.value = false
 }
 
-/*
- * Text-to-speech.
- * The response language follows the selected interface language.
- */
-function speak(text, onFinished) {
-  if (
-    !('speechSynthesis' in window) ||
-    typeof window.SpeechSynthesisUtterance === 'undefined'
-  ) {
-    statusMessage.value = ui.value.speechUnavailable
-    return
-  }
-
-  const synth = window.speechSynthesis
-  synth.cancel()
-
-  const isArabic = lang.value === 'ar'
-  const utterance = new window.SpeechSynthesisUtterance(text)
-  const voices = synth.getVoices()
-
-  const arabicVoices = voices.filter(voice =>
-    /^ar([_-]|$)/i.test(voice.lang)
-  )
-
-  const matchingArabicVoice =
-    arabicVoices.find(voice => /^ar[-_]EG/i.test(voice.lang)) ||
-    arabicVoices.find(voice => /egypt|egyptian/i.test(voice.name)) ||
-    arabicVoices[0]
-
-  const matchingEnglishVoice =
-    voices.find(voice => /^en[-_]US/i.test(voice.lang)) ||
-    voices.find(voice => /^en([_-]|$)/i.test(voice.lang))
-
-  const selectedVoice = isArabic
-    ? matchingArabicVoice
-    : matchingEnglishVoice
-
-  utterance.lang = selectedVoice?.lang || (isArabic ? 'ar-EG' : 'en-US')
-
-  if (selectedVoice) {
-    utterance.voice = selectedVoice
-  }
-
-  utterance.rate = 0.95
-  utterance.pitch = 1
-
-  utterance.onstart = () => {
-    speaking.value = true
-  }
-
-  utterance.onend = () => {
-    speaking.value = false
-    if (onFinished) onFinished()
-  }
-
-  utterance.onerror = () => {
-    speaking.value = false
-  }
-
-  synth.speak(utterance)
-}
-
-function changeLanguage(language) {
-  stopListening()
-  cancelPendingRequest()
-  cancelSpeech()
-
-  setLanguage(language)
-
-  messages.value = []
-  transcript.value = ''
-  statusMessage.value = ''
-
-  addMessage('coach', ui.value.greeting)
-  speak(ui.value.greeting)
-}
-
-function hearWord() {
-  cancelSpeech()
-
-  const phrase = `${ui.value.practiceReply} ${currentWord.value}`
-  addMessage('coach', phrase)
-  speak(phrase)
-}
-
-function nextWord() {
-  stopListening()
-  cancelPendingRequest()
-  cancelSpeech()
-
-  wordIndex.value = (wordIndex.value + 1) % words.value.length
-  transcript.value = ''
-  statusMessage.value = ''
-
-  const message = `${ui.value.newWord} ${currentWord.value}. ${
-    lang.value === 'ar' ? 'خد وقتك.' : 'Take your time.'
-  }`
-
-  addMessage('coach', message)
-  speak(message)
-}
-
-/*
- * Convert the visible conversation into the backend chat history format.
- * The backend expects only "user" and "assistant" roles.
- */
-function getChatHistory() {
-  return messages.value
-    .slice(-12)
-    .map(message => ({
-      role: message.role === 'coach' ? 'assistant' : 'user',
-      content: message.text
-    }))
-    .filter(message => message.content.trim())
-}
-
-/*
- * Send the recognized speech to the real AI endpoint.
- * The backend obtains the patient's track from the authenticated account.
- */
-async function sendToArkan(userText) {
+async function sendToArkan(userText, evaluation) {
   const token = getAuthToken()
 
   if (!token) {
     const message = ui.value.loginRequired
+
     addMessage('coach', message)
+
     statusMessage.value = message
+
     return
   }
 
   cancelPendingRequest()
 
   const controller = new AbortController()
+
   requestController = controller
+
   thinking.value = true
-  statusMessage.value = ui.value.thinking
 
   const history = getChatHistory()
 
-  // The current user message is already in the visible conversation.
-  // Do not send it twice: the backend receives it separately as "message".
-  if (history.length && history[history.length - 1].role === 'user') {
+  if (
+    history.length &&
+    history[history.length - 1].role === 'user'
+  ) {
     history.pop()
+  }
+
+  const evaluationContext = {
+    targetWord: currentWord.value,
+
+    heardWord: userText,
+
+    evaluation,
+
+    attempts: practice.value.attempts,
+
+    successfulAttempts:
+      practice.value.successfulAttempts,
+
+    requiredSuccesses: REQUIRED_SUCCESSES,
+
+    language: lang.value
   }
 
   try {
@@ -383,17 +639,208 @@ async function sendToArkan(userText) {
     let response
 
     try {
-      response = await fetch(`${apiBase}/arkan/chat`, {
+      response = await fetch(
+        `${apiBase}/arkan/chat`,
+        {
+          method: 'POST',
+
+          headers: {
+            'Content-Type': 'application/json',
+
+            Authorization: `Bearer ${token}`
+          },
+
+          body: JSON.stringify({
+            message: userText,
+
+            language: lang.value,
+
+            history,
+
+            practiceContext: evaluationContext
+          }),
+
+          signal: controller.signal
+        }
+      )
+    } finally {
+      window.clearTimeout(timeoutId)
+    }
+
+    const data = await response.json().catch(() => ({}))
+
+    if (!response.ok) {
+      if (
+        response.status === 401 ||
+        response.status === 403
+      ) {
+        throw new Error('AUTH_ERROR')
+      }
+
+      if (response.status === 503) {
+        throw new Error('AI_UNAVAILABLE')
+      }
+
+      throw new Error('REQUEST_ERROR')
+    }
+
+    const reply = String(data.reply || '').trim()
+
+    if (!reply) {
+      throw new Error('EMPTY_REPLY')
+    }
+
+    if (isUnmounted || controller.signal.aborted) {
+      return
+    }
+
+    addMessage('coach', reply)
+
+    statusMessage.value = ''
+
+    speak(reply)
+
+  } catch (error) {
+    if (isUnmounted) return
+
+    if (error.name === 'AbortError') {
+      statusMessage.value = ui.value.timeoutError
+    } else {
+      let message = ui.value.responseError
+
+      if (error.message === 'AUTH_ERROR') {
+        message = ui.value.error401
+      } else if (
+        error.message === 'AI_UNAVAILABLE'
+      ) {
+        message = ui.value.aiUnavailable
+      } else if (error instanceof TypeError) {
+        message = ui.value.connectionError
+      }
+
+      statusMessage.value = message
+
+      addMessage('coach', message)
+    }
+
+  } finally {
+    if (requestController === controller) {
+      requestController = null
+
+      thinking.value = false
+    }
+  }
+}
+
+// ============================================
+// HANDLE CHILD ATTEMPT
+// ============================================
+
+async function handleAttempt(heardText) {
+  transcript.value = heardText
+
+  addMessage('child', heardText)
+
+  stage.value = 'analyzing'
+
+  const result = evaluateAttempt(heardText)
+
+  let feedback = ''
+
+  if (result === 'completed') {
+    feedback = ui.value.completed
+
+  } else if (result === 'correct') {
+    feedback = getEncouragement()
+
+  } else {
+    feedback = ui.value.retry
+  }
+
+  addMessage('coach', feedback)
+
+  speak(feedback)
+
+  // Send attempt and practice context to AI.
+  await sendToArkan(heardText, result)
+}
+
+// ============================================
+// MICROPHONE - REAL AUDIO RECORDING
+// ============================================
+
+function stopListening() {
+  shouldUploadRecording = false
+
+  if (recordingTimeout) {
+    clearTimeout(recordingTimeout)
+    recordingTimeout = null
+  }
+
+  if (mediaRecorder && mediaRecorder.state !== 'inactive') {
+    try {
+      mediaRecorder.stop()
+    } catch (error) {
+      console.warn('Could not stop recorder:', error)
+    }
+  }
+
+  if (audioStream) {
+    audioStream.getTracks().forEach(track => track.stop())
+    audioStream = null
+  }
+
+  if (!mediaRecorder || mediaRecorder.state === 'inactive') {
+    mediaRecorder = null
+    audioChunks = []
+  }
+
+  listening.value = false
+}
+
+async function uploadAudio(blob) {
+  const token = getAuthToken()
+
+  if (!token) {
+    statusMessage.value = ui.value.loginRequired
+    addMessage('coach', ui.value.loginRequired)
+    stage.value = 'ready'
+    return
+  }
+
+  if (!blob || blob.size === 0) {
+    statusMessage.value = ui.value.noSpeech
+    stage.value = 'ready'
+    return
+  }
+
+  const controller = new AbortController()
+  requestController = controller
+  thinking.value = true
+  stage.value = 'analyzing'
+  statusMessage.value = ui.value.analyzing
+
+  const formData = new FormData()
+  const mime = (blob.type || '').toLowerCase()
+  const extension = mime.includes('mp4') ? 'mp4'
+    : mime.includes('ogg') ? 'ogg'
+    : mime.includes('wav') ? 'wav'
+    : 'webm'
+
+  formData.append('audio', blob, `recording.${extension}`)
+  formData.append('language', lang.value)
+
+  try {
+    const timeoutId = window.setTimeout(() => controller.abort(), 65000)
+    let response
+
+    try {
+      response = await fetch(`${apiBase}/arkan/analyze-speech`, {
         method: 'POST',
         headers: {
-          'Content-Type': 'application/json',
           Authorization: `Bearer ${token}`
         },
-        body: JSON.stringify({
-          message: userText,
-          language: lang.value,
-          history
-        }),
+        body: formData,
         signal: controller.signal
       })
     } finally {
@@ -406,49 +853,44 @@ async function sendToArkan(userText) {
       if (response.status === 401 || response.status === 403) {
         throw new Error('AUTH_ERROR')
       }
-
       if (response.status === 503) {
         throw new Error('AI_UNAVAILABLE')
       }
-
-      throw new Error(data.message || data.error || 'REQUEST_ERROR')
+      throw new Error(data.message || 'UPLOAD_ERROR')
     }
 
-    const reply = String(data.reply || '').trim()
+    const recognizedText = String(data.transcript || '').trim()
 
-    if (!reply) {
-      throw new Error('EMPTY_REPLY')
+    if (!recognizedText) {
+      statusMessage.value = ui.value.noSpeech
+      stage.value = 'ready'
+      return
     }
 
-    if (isUnmounted || controller.signal.aborted) return
-
-    addMessage('coach', reply)
+    transcript.value = recognizedText
     statusMessage.value = ''
-    speak(reply)
+
+    // Continue through the existing word-practice and Arkan chat flow.
+    await handleAttempt(recognizedText)
+
   } catch (error) {
     if (isUnmounted) return
 
     if (error.name === 'AbortError') {
-      if (controller.signal.aborted) {
-        statusMessage.value = ui.value.timeoutError
-      }
+      statusMessage.value = ui.value.timeoutError
+    } else if (error.message === 'AUTH_ERROR') {
+      statusMessage.value = ui.value.error401
+    } else if (error.message === 'AI_UNAVAILABLE') {
+      statusMessage.value = ui.value.aiUnavailable
+    } else if (error instanceof TypeError) {
+      statusMessage.value = ui.value.connectionError
     } else {
-      let message = ui.value.responseError
-
-      if (error.message === 'AUTH_ERROR') {
-        message = ui.value.error401
-      } else if (error.message === 'AI_UNAVAILABLE') {
-        message = ui.value.aiUnavailable
-      } else if (
-        error instanceof TypeError ||
-        error.message === 'Failed to fetch'
-      ) {
-        message = ui.value.connectionError
-      }
-
-      statusMessage.value = message
-      addMessage('coach', message)
+      statusMessage.value = ui.value.responseError
+      console.error('Audio upload failed:', error)
     }
+
+    stage.value = 'ready'
+
   } finally {
     if (requestController === controller) {
       requestController = null
@@ -457,12 +899,31 @@ async function sendToArkan(userText) {
   }
 }
 
-function talkToArkan() {
-  const SpeechRecognition =
-    window.SpeechRecognition ||
-    window.webkitSpeechRecognition
+async function talkToArkan() {
+  // The same button acts as Stop while a recording is active.
+  if (mediaRecorder && mediaRecorder.state === 'recording') {
+    shouldUploadRecording = true
 
-  if (!SpeechRecognition) {
+    if (recordingTimeout) {
+      clearTimeout(recordingTimeout)
+      recordingTimeout = null
+    }
+
+    mediaRecorder.stop()
+    listening.value = false
+    stage.value = 'analyzing'
+    statusMessage.value = ui.value.analyzing
+    return
+  }
+
+  if (thinking.value) return
+
+  if (practice.value.isCompleted) {
+    statusMessage.value = ui.value.completed
+    return
+  }
+
+  if (!navigator.mediaDevices?.getUserMedia || typeof MediaRecorder === 'undefined') {
     statusMessage.value = ui.value.micUnavailable
     addMessage('coach', ui.value.micUnavailable)
     return
@@ -476,80 +937,239 @@ function talkToArkan() {
   statusMessage.value = ''
 
   try {
-    const instance = new SpeechRecognition()
-    recognition = instance
+    audioStream = await navigator.mediaDevices.getUserMedia({ audio: true })
+    audioChunks = []
 
-    instance.lang = lang.value === 'ar' ? 'ar-EG' : 'en-US'
-    instance.continuous = false
-    instance.interimResults = false
-    instance.maxAlternatives = 1
+    const supportedTypes = [
+      'audio/webm;codecs=opus',
+      'audio/webm',
+      'audio/mp4',
+      'audio/ogg;codecs=opus'
+    ]
 
-    instance.onstart = () => {
+    const mimeType = supportedTypes.find(type => MediaRecorder.isTypeSupported(type)) || ''
+
+    mediaRecorder = mimeType
+      ? new MediaRecorder(audioStream, { mimeType })
+      : new MediaRecorder(audioStream)
+
+    const recorder = mediaRecorder
+
+    recorder.ondataavailable = event => {
+      if (event.data && event.data.size > 0) {
+        audioChunks.push(event.data)
+      }
+    }
+
+    recorder.onstart = () => {
       listening.value = true
+      stage.value = 'listening'
       statusMessage.value = ui.value.listening
     }
 
-    instance.onresult = event => {
-      const heardText =
-        event.results?.[0]?.[0]?.transcript?.trim() || ''
-
-      transcript.value = heardText
+    recorder.onerror = event => {
+      console.error('MediaRecorder error:', event.error)
+      shouldUploadRecording = false
+      statusMessage.value = ui.value.micError
+      stage.value = 'ready'
       listening.value = false
-      statusMessage.value = ''
+    }
 
-      if (!heardText) {
-        statusMessage.value = ui.value.noSpeech
-        return
+    recorder.onstop = async () => {
+      const uploadAfterStop = shouldUploadRecording
+      shouldUploadRecording = false
+
+      const audioBlob = new Blob(audioChunks, {
+        type: recorder.mimeType || mimeType || 'audio/webm'
+      })
+
+      audioChunks = []
+
+      if (audioStream) {
+        audioStream.getTracks().forEach(track => track.stop())
+        audioStream = null
       }
 
-      addMessage('child', heardText)
-      sendToArkan(heardText)
-    }
-
-    instance.onerror = event => {
-      listening.value = false
-
-      const errorCode = event.error || 'unknown'
-
-      const errors = {
-        'not-allowed': ui.value.micDenied,
-        'service-not-allowed': ui.value.micDenied,
-        'audio-capture': ui.value.micError,
-        'network': ui.value.networkError,
-        'no-speech': ui.value.noSpeech
+      if (mediaRecorder === recorder) {
+        mediaRecorder = null
       }
 
-      statusMessage.value = errors[errorCode] || ui.value.micError
-    }
-
-    instance.onend = () => {
       listening.value = false
-      recognition = null
+
+      if (isUnmounted) return
+
+      if (uploadAfterStop) {
+        await uploadAudio(audioBlob)
+      } else {
+        stage.value = 'ready'
+      }
     }
 
-    instance.start()
-  } catch {
-    listening.value = false
-    recognition = null
-    statusMessage.value = ui.value.micError
+    shouldUploadRecording = false
+    recorder.start()
+
+    // Stop automatically after 30 seconds and upload the recording.
+    recordingTimeout = window.setTimeout(() => {
+      if (mediaRecorder === recorder && recorder.state === 'recording') {
+        shouldUploadRecording = true
+        recorder.stop()
+        listening.value = false
+        stage.value = 'analyzing'
+        statusMessage.value = ui.value.analyzing
+      }
+      recordingTimeout = null
+    }, 30000)
+
+  } catch (error) {
+    console.error('Microphone error:', error)
+    stopListening()
+    stage.value = 'ready'
+
+    if (error.name === 'NotAllowedError' || error.name === 'PermissionDeniedError') {
+      statusMessage.value = ui.value.micDenied
+    } else {
+      statusMessage.value = ui.value.micError
+    }
   }
 }
+
+// ============================================
+// WORD MANAGEMENT
+// ============================================
+
+function hearWord() {
+  cancelSpeech()
+
+  const phrase =
+    `${ui.value.practiceReply} ${currentWord.value}`
+
+  addMessage('coach', phrase)
+
+  speak(phrase)
+}
+
+function nextWord() {
+  if (!practice.value.isCompleted) {
+    return
+  }
+
+  stopListening()
+
+  cancelPendingRequest()
+
+  cancelSpeech()
+
+  wordIndex.value =
+    (wordIndex.value + 1) % words.value.length
+
+  practice.value.attempts = 0
+
+  practice.value.successfulAttempts = 0
+
+  practice.value.isCompleted = false
+
+  transcript.value = ''
+
+  statusMessage.value = ''
+
+  stage.value = 'ready'
+
+  const message =
+    `${ui.value.newWord} ${currentWord.value}`
+
+  addMessage('coach', message)
+
+  speak(message)
+}
+
+function restartPractice() {
+  stopListening()
+
+  cancelPendingRequest()
+
+  cancelSpeech()
+
+  wordIndex.value = 0
+
+  practice.value.attempts = 0
+
+  practice.value.successfulAttempts = 0
+
+  practice.value.completedWords = 0
+
+  practice.value.isCompleted = false
+
+  transcript.value = ''
+
+  statusMessage.value = ''
+
+  stage.value = 'ready'
+
+  messages.value = []
+
+  addMessage('coach', ui.value.greeting)
+
+  speak(ui.value.greeting)
+}
+
+// ============================================
+// LANGUAGE
+// ============================================
+
+function changeLanguage(language) {
+  stopListening()
+
+  cancelPendingRequest()
+
+  cancelSpeech()
+
+  setLanguage(language)
+
+  messages.value = []
+
+  transcript.value = ''
+
+  statusMessage.value = ''
+
+  stage.value = 'ready'
+
+  addMessage('coach', ui.value.greeting)
+
+  speak(ui.value.greeting)
+}
+
+// ============================================
+// INITIALIZATION
+// ============================================
 
 addMessage('coach', ui.value.greeting)
 
 onBeforeUnmount(() => {
   isUnmounted = true
+
   stopListening()
+
   cancelPendingRequest()
+
   cancelSpeech()
 })
 </script>
 
 <template>
-  <div class="coach-page" :dir="lang === 'ar' ? 'rtl' : 'ltr'">
-    <PageHeader :title="ui.title" :subtitle="ui.subtitle" />
+  <div
+    class="coach-page"
+    :dir="lang === 'ar' ? 'rtl' : 'ltr'"
+  >
+
+    <PageHeader
+      :title="ui.title"
+      :subtitle="ui.subtitle"
+    />
+
+    <!-- LANGUAGE -->
 
     <div class="language-bar">
+
       <button
         type="button"
         :class="{ active: lang === 'ar' }"
@@ -565,18 +1185,42 @@ onBeforeUnmount(() => {
       >
         {{ ui.english }}
       </button>
+
     </div>
 
     <div class="coach-layout">
+
+      <!-- ARKAN PROFILE -->
+
       <aside class="panel coach-profile">
-        <div class="avatar" :class="{ speaking, listening, thinking }">
-          <svg viewBox="0 0 220 230" role="img" :aria-label="ui.name">
-            <circle cx="110" cy="110" r="100" fill="#F3EDFF" />
+
+        <div
+          class="avatar"
+          :class="{
+            speaking,
+            listening,
+            thinking
+          }"
+        >
+
+          <svg
+            viewBox="0 0 220 230"
+            role="img"
+            :aria-label="ui.name"
+          >
+
+            <circle
+              cx="110"
+              cy="110"
+              r="100"
+              fill="#F3EDFF"
+            />
 
             <path
               d="M55 190 L55 130 Q55 117 70 117 L150 117 Q165 117 165 132 L165 190"
               fill="#CDB4FE"
             />
+
             <path
               d="M70 185 L63 220 M150 185 L157 220"
               stroke="#5B3FD6"
@@ -590,24 +1234,68 @@ onBeforeUnmount(() => {
               stroke="#CDB4FE"
               stroke-width="3"
             />
-            <path d="M83 153 L110 185 L137 153" fill="#9B87E8" />
 
-            <rect x="96" y="116" width="28" height="33" rx="10" fill="#EAB896" />
-            <circle cx="72" cy="91" r="12" fill="#EAB896" />
-            <circle cx="148" cy="91" r="12" fill="#EAB896" />
+            <path
+              d="M83 153 L110 185 L137 153"
+              fill="#9B87E8"
+            />
+
+            <rect
+              x="96"
+              y="116"
+              width="28"
+              height="33"
+              rx="10"
+              fill="#EAB896"
+            />
+
+            <circle
+              cx="72"
+              cy="91"
+              r="12"
+              fill="#EAB896"
+            />
+
+            <circle
+              cx="148"
+              cy="91"
+              r="12"
+              fill="#EAB896"
+            />
 
             <path
               d="M72 85 Q62 35 109 34 Q154 34 148 85 L139 68 L137 53 Q109 65 82 54 L78 78 Z"
               fill="#39264D"
             />
-            <ellipse cx="110" cy="91" rx="37" ry="45" fill="#F3C7A7" />
+
+            <ellipse
+              cx="110"
+              cy="91"
+              rx="37"
+              ry="45"
+              fill="#F3C7A7"
+            />
+
             <path
               d="M74 76 Q79 49 108 48 Q134 47 146 71 Q125 62 105 64 Q88 65 74 76 Z"
               fill="#39264D"
             />
 
-            <ellipse cx="96" cy="91" rx="3.5" ry="4.5" fill="#39264D" />
-            <ellipse cx="124" cy="91" rx="3.5" ry="4.5" fill="#39264D" />
+            <ellipse
+              cx="96"
+              cy="91"
+              rx="3.5"
+              ry="4.5"
+              fill="#39264D"
+            />
+
+            <ellipse
+              cx="124"
+              cy="91"
+              rx="3.5"
+              ry="4.5"
+              fill="#39264D"
+            />
 
             <path
               d="M97 108 Q110 120 123 108"
@@ -623,109 +1311,266 @@ onBeforeUnmount(() => {
               stroke-width="12"
               stroke-linecap="round"
             />
+
           </svg>
+
         </div>
 
         <h2>{{ ui.name }}</h2>
-        <p class="coach-role">{{ ui.role }}</p>
+
+        <p class="coach-role">
+          {{ ui.role }}
+        </p>
 
         <span class="coach-status">
+
           <span class="status-dot"></span>
-          {{
-            listening
-              ? ui.listening
-              : thinking
-                ? ui.thinking
-                : speaking
-                  ? ui.name
-                  : ui.ready
-          }}
+
+          {{ stageText }}
+
         </span>
 
-        <p class="coach-description">{{ ui.reminder }}</p>
-      </aside>
+        <p class="coach-description">
+          {{ ui.reminder }}
+        </p>
 
-      <section class="panel conversation">
-        <div class="prompt-card">
-          <div>
-            <p class="prompt-label">{{ ui.promptTitle }}</p>
-            <h2>{{ currentWord }}</h2>
-          </div>
+        <div class="profile-progress">
 
-          <button type="button" class="pill ghost" @click="hearWord">
-            🔊 {{ ui.listen }}
-          </button>
+          <h3>{{ ui.completedWords }}</h3>
+
+          <strong>
+            {{ practice.completedWords }}
+          </strong>
+
         </div>
 
-        <div class="chat-window" aria-live="polite">
+        <button
+          type="button"
+          class="pill ghost restart-button"
+          @click="restartPractice"
+        >
+          {{ ui.restart }}
+        </button>
+
+      </aside>
+
+      <!-- CONVERSATION -->
+
+      <section class="panel conversation">
+
+        <!-- WORD CARD -->
+
+        <div class="prompt-card">
+
+          <div>
+
+            <p class="prompt-label">
+              {{ ui.promptTitle }}
+            </p>
+
+            <h2>
+              {{ currentWord }}
+            </h2>
+
+          </div>
+
+          <button
+            type="button"
+            class="pill ghost"
+            @click="hearWord"
+          >
+            🔊 {{ ui.listen }}
+          </button>
+
+        </div>
+
+        <!-- PROGRESS -->
+
+        <div class="practice-progress">
+
+          <div class="progress-heading">
+
+            <strong>
+              {{ ui.progress }}
+            </strong>
+
+            <span>
+              {{ practice.successfulAttempts }}
+              / {{ REQUIRED_SUCCESSES }}
+            </span>
+
+          </div>
+
+          <div class="progress-track">
+
+            <div
+              class="progress-fill"
+              :style="{ width: `${progress}%` }"
+            ></div>
+
+          </div>
+
+          <div class="attempt-stats">
+
+            <span>
+              {{ ui.attempts }}:
+              {{ practice.attempts }}
+            </span>
+
+            <span>
+              {{ ui.successes }}:
+              {{ practice.successfulAttempts }}
+            </span>
+
+          </div>
+
+        </div>
+
+        <!-- CHAT -->
+
+        <div
+          class="chat-window"
+          aria-live="polite"
+        >
+
           <div
             v-for="message in messages"
             :key="message.id"
             class="chat-message"
             :class="message.role"
           >
+
             <span class="message-avatar">
+
               {{ message.role === 'coach' ? '🧑🏻‍🏫' : '🧒' }}
+
             </span>
 
             <div class="message-bubble">
               {{ message.text }}
             </div>
+
           </div>
 
-          <div v-if="thinking" class="chat-message coach">
-            <span class="message-avatar">🧑🏻‍🏫</span>
+          <div
+            v-if="thinking"
+            class="chat-message coach"
+          >
+
+            <span class="message-avatar">
+              🧑🏻‍🏫
+            </span>
+
             <div class="message-bubble typing-indicator">
+
               <span></span>
               <span></span>
               <span></span>
+
             </div>
+
           </div>
+
         </div>
 
-        <p v-if="transcript" class="heard-text">
-          <strong>{{ ui.heard }}:</strong>
+        <!-- TRANSCRIPT -->
+
+        <p
+          v-if="transcript"
+          class="heard-text"
+        >
+
+          <strong>
+            {{ ui.heard }}:
+          </strong>
+
           {{ transcript }}
+
         </p>
 
-        <p v-if="statusMessage" class="status-message" role="status">
+        <!-- STATUS -->
+
+        <p
+          v-if="statusMessage"
+          class="status-message"
+          role="status"
+        >
           {{ statusMessage }}
         </p>
 
+        <!-- ACTIONS -->
+
         <div class="conversation-actions">
+
           <button
             type="button"
             class="pill sun"
-            :disabled="busy"
+            :disabled="thinking || practice.isCompleted"
             @click="talkToArkan"
           >
+
             🎙️
+
             {{
               listening
-                ? ui.listening
+                ? ui.stop
                 : thinking
                   ? ui.thinking
                   : ui.talk
             }}
+
           </button>
 
           <button
             type="button"
             class="pill ghost"
-            :disabled="busy"
+            @click="hearWord"
+          >
+
+            🔊 {{ ui.repeatWord }}
+
+          </button>
+
+        </div>
+
+        <!-- COMPLETION -->
+
+        <div
+          v-if="practice.isCompleted"
+          class="completion-card"
+        >
+
+          <div class="completion-icon">
+            ⭐
+          </div>
+
+          <h3>
+            {{ ui.completed }}
+          </h3>
+
+          <button
+            type="button"
+            class="pill sun"
             @click="nextWord"
           >
             {{ ui.next }} →
           </button>
+
         </div>
 
-        <p class="privacy-note">{{ ui.privacy }}</p>
+        <p class="privacy-note">
+          {{ ui.privacy }}
+        </p>
+
       </section>
+
     </div>
+
   </div>
 </template>
 
 <style scoped>
+
 .coach-page {
   width: 100%;
 }
@@ -755,7 +1600,10 @@ onBeforeUnmount(() => {
 
 .coach-layout {
   display: grid;
-  grid-template-columns: minmax(220px, 280px) minmax(0, 1fr);
+  grid-template-columns:
+    minmax(220px, 280px)
+    minmax(0, 1fr);
+
   gap: 20px;
   align-items: start;
 }
@@ -834,6 +1682,27 @@ onBeforeUnmount(() => {
   line-height: 1.6;
 }
 
+.profile-progress {
+  width: 100%;
+  padding: 14px;
+  border-radius: 15px;
+  background: var(--lav-soft);
+}
+
+.profile-progress h3 {
+  font-size: 0.9rem;
+  margin-bottom: 8px;
+}
+
+.profile-progress strong {
+  color: var(--brand-deep);
+  font-size: 1.8rem;
+}
+
+.restart-button {
+  width: 100%;
+}
+
 .conversation {
   display: flex;
   flex-direction: column;
@@ -863,6 +1732,45 @@ onBeforeUnmount(() => {
   margin-top: 6px;
   color: var(--brand-deep);
   font-size: clamp(1.8rem, 4vw, 2.5rem);
+}
+
+.practice-progress {
+  padding: 15px;
+  border: 1px solid var(--line);
+  border-radius: 16px;
+}
+
+.progress-heading,
+.attempt-stats {
+  display: flex;
+  justify-content: space-between;
+  gap: 10px;
+}
+
+.progress-heading {
+  margin-bottom: 12px;
+  font-size: 0.9rem;
+}
+
+.progress-track {
+  width: 100%;
+  height: 10px;
+  border-radius: 20px;
+  overflow: hidden;
+  background: #EEE9F8;
+}
+
+.progress-fill {
+  height: 100%;
+  border-radius: inherit;
+  background: var(--brand);
+  transition: width 0.4s ease;
+}
+
+.attempt-stats {
+  margin-top: 10px;
+  color: #77718C;
+  font-size: 0.8rem;
 }
 
 .chat-window {
@@ -974,6 +1882,26 @@ onBeforeUnmount(() => {
   overflow-wrap: anywhere;
 }
 
+.completion-card {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 14px;
+  padding: 22px;
+  border-radius: 20px;
+  background: #F0FBEF;
+  text-align: center;
+}
+
+.completion-icon {
+  font-size: 2.5rem;
+}
+
+.completion-card h3 {
+  color: #39875D;
+  line-height: 1.6;
+}
+
 .privacy-note {
   color: #5d5580;
   font-size: 0.85rem;
@@ -1002,5 +1930,10 @@ onBeforeUnmount(() => {
     flex-direction: column;
     align-items: stretch;
   }
+
+  .conversation-actions button {
+    width: 100%;
+  }
 }
+
 </style>

@@ -1,4 +1,5 @@
 import express from "express";
+import multer from "multer";
 import { protect } from "../middleware/auth.js";
 
 const router = express.Router();
@@ -6,16 +7,61 @@ const router = express.Router();
 // Every Arkan request must belong to a logged-in user.
 router.use(protect);
 
+// ==========================================
+// CONFIGURATION
+// ==========================================
+
 const MAX_MESSAGE_LENGTH = 2000;
 const MAX_HISTORY_MESSAGES = 12;
+const MAX_AUDIO_SIZE = 15 * 1024 * 1024; // 15 MB
+
+const ALLOWED_AUDIO_TYPES = [
+  "audio/webm",
+  "audio/mp4",
+  "audio/mpeg",
+  "audio/wav",
+  "audio/x-wav",
+  "audio/ogg",
+  "audio/flac",
+  "audio/aac",
+  "audio/x-m4a",
+];
+
+// ==========================================
+// MULTER AUDIO UPLOAD
+// ==========================================
+
+const upload = multer({
+  storage: multer.memoryStorage(),
+
+  limits: {
+    fileSize: MAX_AUDIO_SIZE,
+    files: 1,
+  },
+
+  fileFilter: (req, file, cb) => {
+    // Browsers may append codec parameters.
+    const mimeType = file.mimetype.split(";")[0].trim().toLowerCase();
+
+    if (!ALLOWED_AUDIO_TYPES.includes(mimeType)) {
+      return cb(new Error("UNSUPPORTED_AUDIO_FORMAT"));
+    }
+
+    cb(null, true);
+  },
+});
+
+// ==========================================
+// USER TRACK
+// ==========================================
 
 function getUserTrack(user) {
-  // The database track is the source of truth.
+  // Database track is the source of truth.
   if (user?.track === "kids" || user?.track === "adults") {
     return user.track;
   }
 
-  // Fallback for older accounts that have an age but no saved track.
+  // Fallback for older accounts.
   const age = Number(user?.age);
 
   if (Number.isFinite(age) && age >= 1) {
@@ -25,23 +71,34 @@ function getUserTrack(user) {
   return null;
 }
 
+// ==========================================
+// CHAT HISTORY
+// ==========================================
+
 function cleanHistory(history) {
   if (!Array.isArray(history)) return [];
 
   return history
     .slice(-MAX_HISTORY_MESSAGES)
+
     .filter(
       (item) =>
         item &&
         ["user", "assistant"].includes(item.role) &&
         typeof item.content === "string"
     )
+
     .map((item) => ({
       role: item.role,
       content: item.content.trim().slice(0, MAX_MESSAGE_LENGTH),
     }))
+
     .filter((item) => item.content.length > 0);
 }
+
+// ==========================================
+// ARKAN SYSTEM PROMPT
+// ==========================================
 
 function getSystemPrompt(track, language, userName) {
   const isChild = track === "kids";
@@ -108,28 +165,39 @@ Always follow the requested response language.
 `;
 }
 
+// ==========================================
+// 1. ARKAN CHAT
 // POST /api/arkan/chat
+// ==========================================
+
 router.post("/chat", async (req, res) => {
   try {
     const user = req.user;
 
+    // Check patient account.
     if (user?.role !== "patient") {
       return res.status(403).json({
-        message: "Arkan chat is currently available for patient accounts.",
+        message:
+          "Arkan chat is currently available for patient accounts.",
       });
     }
 
+    // Check user track.
     const track = getUserTrack(user);
 
     if (!track) {
       return res.status(400).json({
         code: "TRACK_REQUIRED",
-        message: "Please select your practice track before chatting with Arkan.",
+        message:
+          "Please select your practice track before chatting with Arkan.",
       });
     }
 
+    // Get message.
     const message =
-      typeof req.body?.message === "string" ? req.body.message.trim() : "";
+      typeof req.body?.message === "string"
+        ? req.body.message.trim()
+        : "";
 
     if (!message) {
       return res.status(400).json({
@@ -143,11 +211,16 @@ router.post("/chat", async (req, res) => {
       });
     }
 
+    // Language and history.
     const language = req.body?.language === "ar" ? "ar" : "en";
+
     const history = cleanHistory(req.body?.history);
 
+    // AI configuration.
     const apiKey = process.env.AI_API_KEY;
+
     const model = process.env.AI_MODEL;
+
     const baseUrl = (
       process.env.AI_BASE_URL || "https://api.openai.com/v1"
     ).replace(/\/+$/, "");
@@ -159,34 +232,48 @@ router.post("/chat", async (req, res) => {
       });
     }
 
-    const systemPrompt = getSystemPrompt(track, language, user.name);
+    // Prepare messages.
+    const systemPrompt = getSystemPrompt(
+      track,
+      language,
+      user.name
+    );
 
     const messages = [
       {
         role: "system",
         content: systemPrompt,
       },
+
       ...history,
+
       {
         role: "user",
         content: message,
       },
     ];
 
-    const aiResponse = await fetch(`${baseUrl}/chat/completions`, {
-      method: "POST",
-      headers: {
-        "Content-Type": "application/json",
-        Authorization: `Bearer ${apiKey}`,
-      },
-      body: JSON.stringify({
-        model,
-        messages,
-        temperature: 0.7,
-        max_tokens: 450,
-      }),
-      signal: AbortSignal.timeout(45_000),
-    });
+    // Send request to AI provider.
+    const aiResponse = await fetch(
+      `${baseUrl}/chat/completions`,
+      {
+        method: "POST",
+
+        headers: {
+          "Content-Type": "application/json",
+          Authorization: `Bearer ${apiKey}`,
+        },
+
+        body: JSON.stringify({
+          model,
+          messages,
+          temperature: 0.7,
+          max_tokens: 450,
+        }),
+
+        signal: AbortSignal.timeout(45000),
+      }
+    );
 
     if (!aiResponse.ok) {
       const errorBody = await aiResponse.text();
@@ -199,41 +286,261 @@ router.post("/chat", async (req, res) => {
 
       return res.status(502).json({
         code: "AI_PROVIDER_ERROR",
-        message: "Arkan could not get a response right now. Please try again.",
+        message:
+          "Arkan could not get a response right now. Please try again.",
       });
     }
 
     const data = await aiResponse.json();
+
     const reply = data?.choices?.[0]?.message?.content;
 
     if (typeof reply !== "string" || !reply.trim()) {
-      console.error("Arkan AI returned an empty or invalid response.");
+      console.error(
+        "Arkan AI returned an empty or invalid response."
+      );
 
       return res.status(502).json({
         code: "AI_EMPTY_RESPONSE",
-        message: "Arkan received an empty response. Please try again.",
+        message:
+          "Arkan received an empty response. Please try again.",
       });
     }
 
+    // Return response.
     return res.json({
       reply: reply.trim(),
       track,
       language,
     });
+
   } catch (error) {
-    if (error.name === "TimeoutError" || error.name === "AbortError") {
+    if (
+      error.name === "TimeoutError" ||
+      error.name === "AbortError"
+    ) {
       return res.status(504).json({
         code: "AI_TIMEOUT",
-        message: "Arkan is taking too long to respond. Please try again.",
+        message:
+          "Arkan is taking too long to respond. Please try again.",
       });
     }
 
     console.error("Arkan chat error:", error);
 
     return res.status(500).json({
-      message: "Something went wrong while contacting Arkan.",
+      message:
+        "Something went wrong while contacting Arkan.",
     });
   }
 });
+
+// ==========================================
+// 2. AUDIO TRANSCRIPTION
+// POST /api/arkan/analyze-speech
+// ==========================================
+
+router.post(
+  "/analyze-speech",
+
+  // Receive audio file.
+  (req, res, next) => {
+    upload.single("audio")(req, res, (error) => {
+      if (error) {
+
+        if (error.code === "LIMIT_FILE_SIZE") {
+          return res.status(413).json({
+            code: "AUDIO_TOO_LARGE",
+            message: "Audio file must not exceed 15 MB.",
+          });
+        }
+
+        if (
+          error.message === "UNSUPPORTED_AUDIO_FORMAT"
+        ) {
+          return res.status(400).json({
+            code: "UNSUPPORTED_AUDIO_FORMAT",
+            message: "This audio format is not supported.",
+          });
+        }
+
+        return next(error);
+      }
+
+      next();
+    });
+  },
+
+  // Process audio.
+  async (req, res) => {
+    try {
+      const user = req.user;
+
+      // Check patient account.
+      if (user?.role !== "patient") {
+        return res.status(403).json({
+          message:
+            "Speech analysis is currently available for patient accounts.",
+        });
+      }
+
+      // Check track.
+      const track = getUserTrack(user);
+
+      if (!track) {
+        return res.status(400).json({
+          code: "TRACK_REQUIRED",
+          message:
+            "Please select your practice track first.",
+        });
+      }
+
+      // Check uploaded audio.
+      if (!req.file) {
+        return res.status(400).json({
+          code: "AUDIO_REQUIRED",
+          message: "Please upload an audio recording.",
+        });
+      }
+
+      // Get Grok API key.
+      const apiKey = process.env.XAI_API_KEY;
+
+      if (!apiKey) {
+        return res.status(503).json({
+          code: "XAI_NOT_CONFIGURED",
+          message:
+            "Speech recognition is not configured on the server.",
+        });
+      }
+
+      // Language.
+      const language =
+        req.body?.language === "ar"
+          ? "ar"
+          : req.body?.language === "en"
+            ? "en"
+            : null;
+
+      // Prepare multipart request.
+      const formData = new FormData();
+
+      formData.append(
+        "model",
+        "grok-voice-transcribe-2.0"
+      );
+
+      formData.append("filler_words", "true");
+
+      if (language) {
+        formData.append("language", language);
+      }
+
+      // Convert uploaded buffer into Blob.
+      const audioBlob = new Blob(
+        [req.file.buffer],
+        {
+          type: req.file.mimetype,
+        }
+      );
+
+      formData.append(
+        "file",
+        audioBlob,
+        req.file.originalname || "recording.webm"
+      );
+
+      // Send audio to Grok.
+      const aiResponse = await fetch(
+        "https://api.x.ai/v1/stt",
+        {
+          method: "POST",
+
+          headers: {
+            Authorization: `Bearer ${apiKey}`,
+          },
+
+          body: formData,
+
+          signal: AbortSignal.timeout(60000),
+        }
+      );
+
+      if (!aiResponse.ok) {
+        const errorBody = await aiResponse.text();
+
+        console.error(
+          "Grok speech-to-text error:",
+          aiResponse.status,
+          errorBody.slice(0, 1000)
+        );
+
+        return res.status(502).json({
+          code: "SPEECH_PROVIDER_ERROR",
+          message:
+            "Could not process the audio recording. Please try again.",
+        });
+      }
+
+      // Read transcription result.
+      const data = await aiResponse.json();
+
+      if (typeof data?.text !== "string") {
+        return res.status(502).json({
+          code: "INVALID_TRANSCRIPTION",
+          message:
+            "The speech recognition service returned an invalid result.",
+        });
+      }
+
+      // Return transcription.
+      return res.json({
+        success: true,
+
+        track,
+
+        transcript: data.text,
+
+        detectedLanguage: data.language || null,
+
+        duration: data.duration ?? null,
+
+        words: data.words || [],
+
+        analysisStatus: "transcription_only",
+
+        message:
+          "Audio transcription completed. Stuttering features have not yet been analyzed.",
+      });
+
+    } catch (error) {
+
+      if (
+        error.name === "TimeoutError" ||
+        error.name === "AbortError"
+      ) {
+        return res.status(504).json({
+          code: "SPEECH_TIMEOUT",
+          message:
+            "Audio processing took too long. Please try again.",
+        });
+      }
+
+      console.error(
+        "Arkan speech analysis error:",
+        error
+      );
+
+      return res.status(500).json({
+        message:
+          "Something went wrong while processing the audio.",
+      });
+    }
+  }
+);
+
+// ==========================================
+// EXPORT ROUTER
+// ==========================================
 
 export default router;

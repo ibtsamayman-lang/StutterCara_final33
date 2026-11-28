@@ -15,6 +15,13 @@ const MAX_MESSAGE_LENGTH = 2000;
 const MAX_HISTORY_MESSAGES = 12;
 const MAX_AUDIO_SIZE = 15 * 1024 * 1024; // 15 MB
 
+const GROQ_BASE_URL = "https://api.groq.com/openai/v1";
+
+const CHAT_MODEL = process.env.AI_MODEL;
+
+const TRANSCRIPTION_MODEL =
+  process.env.GROQ_STT_MODEL || "whisper-large-v3-turbo";
+
 const ALLOWED_AUDIO_TYPES = [
   "audio/webm",
   "audio/mp4",
@@ -40,8 +47,10 @@ const upload = multer({
   },
 
   fileFilter: (req, file, cb) => {
-    // Browsers may append codec parameters.
-    const mimeType = file.mimetype.split(";")[0].trim().toLowerCase();
+    const mimeType = file.mimetype
+      .split(";")[0]
+      .trim()
+      .toLowerCase();
 
     if (!ALLOWED_AUDIO_TYPES.includes(mimeType)) {
       return cb(new Error("UNSUPPORTED_AUDIO_FORMAT"));
@@ -56,12 +65,10 @@ const upload = multer({
 // ==========================================
 
 function getUserTrack(user) {
-  // Database track is the source of truth.
   if (user?.track === "kids" || user?.track === "adults") {
     return user.track;
   }
 
-  // Fallback for older accounts.
   const age = Number(user?.age);
 
   if (Number.isFinite(age) && age >= 1) {
@@ -80,19 +87,16 @@ function cleanHistory(history) {
 
   return history
     .slice(-MAX_HISTORY_MESSAGES)
-
     .filter(
       (item) =>
         item &&
         ["user", "assistant"].includes(item.role) &&
         typeof item.content === "string"
     )
-
     .map((item) => ({
       role: item.role,
       content: item.content.trim().slice(0, MAX_MESSAGE_LENGTH),
     }))
-
     .filter((item) => item.content.length > 0);
 }
 
@@ -174,7 +178,6 @@ router.post("/chat", async (req, res) => {
   try {
     const user = req.user;
 
-    // Check patient account.
     if (user?.role !== "patient") {
       return res.status(403).json({
         message:
@@ -182,7 +185,6 @@ router.post("/chat", async (req, res) => {
       });
     }
 
-    // Check user track.
     const track = getUserTrack(user);
 
     if (!track) {
@@ -193,7 +195,6 @@ router.post("/chat", async (req, res) => {
       });
     }
 
-    // Get message.
     const message =
       typeof req.body?.message === "string"
         ? req.body.message.trim()
@@ -211,19 +212,15 @@ router.post("/chat", async (req, res) => {
       });
     }
 
-    // Language and history.
     const language = req.body?.language === "ar" ? "ar" : "en";
 
     const history = cleanHistory(req.body?.history);
 
-    // AI configuration.
-    const apiKey = process.env.AI_API_KEY;
+    // Groq API configuration.
+    const apiKey =
+      process.env.GROQ_API_KEY || process.env.AI_API_KEY;
 
-    const model = process.env.AI_MODEL;
-
-    const baseUrl = (
-      process.env.AI_BASE_URL || "https://api.openai.com/v1"
-    ).replace(/\/+$/, "");
+    const model = CHAT_MODEL;
 
     if (!apiKey || !model) {
       return res.status(503).json({
@@ -232,7 +229,6 @@ router.post("/chat", async (req, res) => {
       });
     }
 
-    // Prepare messages.
     const systemPrompt = getSystemPrompt(
       track,
       language,
@@ -244,18 +240,15 @@ router.post("/chat", async (req, res) => {
         role: "system",
         content: systemPrompt,
       },
-
       ...history,
-
       {
         role: "user",
         content: message,
       },
     ];
 
-    // Send request to AI provider.
     const aiResponse = await fetch(
-      `${baseUrl}/chat/completions`,
+      `${GROQ_BASE_URL}/chat/completions`,
       {
         method: "POST",
 
@@ -279,7 +272,7 @@ router.post("/chat", async (req, res) => {
       const errorBody = await aiResponse.text();
 
       console.error(
-        "Arkan AI provider error:",
+        "Groq chat error:",
         aiResponse.status,
         errorBody.slice(0, 1000)
       );
@@ -296,10 +289,6 @@ router.post("/chat", async (req, res) => {
     const reply = data?.choices?.[0]?.message?.content;
 
     if (typeof reply !== "string" || !reply.trim()) {
-      console.error(
-        "Arkan AI returned an empty or invalid response."
-      );
-
       return res.status(502).json({
         code: "AI_EMPTY_RESPONSE",
         message:
@@ -307,7 +296,6 @@ router.post("/chat", async (req, res) => {
       });
     }
 
-    // Return response.
     return res.json({
       reply: reply.trim(),
       track,
@@ -347,7 +335,6 @@ router.post(
   (req, res, next) => {
     upload.single("audio")(req, res, (error) => {
       if (error) {
-
         if (error.code === "LIMIT_FILE_SIZE") {
           return res.status(413).json({
             code: "AUDIO_TOO_LARGE",
@@ -355,9 +342,7 @@ router.post(
           });
         }
 
-        if (
-          error.message === "UNSUPPORTED_AUDIO_FORMAT"
-        ) {
+        if (error.message === "UNSUPPORTED_AUDIO_FORMAT") {
           return res.status(400).json({
             code: "UNSUPPORTED_AUDIO_FORMAT",
             message: "This audio format is not supported.",
@@ -371,12 +356,11 @@ router.post(
     });
   },
 
-  // Process audio.
+  // Process audio using Groq Whisper.
   async (req, res) => {
     try {
       const user = req.user;
 
-      // Check patient account.
       if (user?.role !== "patient") {
         return res.status(403).json({
           message:
@@ -384,7 +368,6 @@ router.post(
         });
       }
 
-      // Check track.
       const track = getUserTrack(user);
 
       if (!track) {
@@ -395,7 +378,6 @@ router.post(
         });
       }
 
-      // Check uploaded audio.
       if (!req.file) {
         return res.status(400).json({
           code: "AUDIO_REQUIRED",
@@ -403,14 +385,14 @@ router.post(
         });
       }
 
-      // Get Grok API key.
-      const apiKey = process.env.XAI_API_KEY;
+      // Groq API key.
+      const apiKey = process.env.GROQ_API_KEY;
 
       if (!apiKey) {
         return res.status(503).json({
-          code: "XAI_NOT_CONFIGURED",
+          code: "GROQ_NOT_CONFIGURED",
           message:
-            "Speech recognition is not configured on the server.",
+            "Groq speech recognition is not configured on the server.",
         });
       }
 
@@ -425,22 +407,26 @@ router.post(
       // Prepare multipart request.
       const formData = new FormData();
 
-      formData.append(
-        "model",
-        "grok-voice-transcribe-2.0"
-      );
+      formData.append("model", TRANSCRIPTION_MODEL);
 
-      formData.append("filler_words", "true");
+      formData.append("response_format", "json");
+
+      formData.append("temperature", "0");
 
       if (language) {
         formData.append("language", language);
       }
 
-      // Convert uploaded buffer into Blob.
+      // Clean MIME type.
+      const mimeType = req.file.mimetype
+        .split(";")[0]
+        .trim()
+        .toLowerCase();
+
       const audioBlob = new Blob(
         [req.file.buffer],
         {
-          type: req.file.mimetype,
+          type: mimeType,
         }
       );
 
@@ -450,9 +436,9 @@ router.post(
         req.file.originalname || "recording.webm"
       );
 
-      // Send audio to Grok.
+      // Send audio to Groq.
       const aiResponse = await fetch(
-        "https://api.x.ai/v1/stt",
+        `${GROQ_BASE_URL}/audio/transcriptions`,
         {
           method: "POST",
 
@@ -470,7 +456,7 @@ router.post(
         const errorBody = await aiResponse.text();
 
         console.error(
-          "Grok speech-to-text error:",
+          "Groq speech-to-text error:",
           aiResponse.status,
           errorBody.slice(0, 1000)
         );
@@ -482,10 +468,12 @@ router.post(
         });
       }
 
-      // Read transcription result.
       const data = await aiResponse.json();
 
-      if (typeof data?.text !== "string") {
+      if (
+        typeof data?.text !== "string" ||
+        !data.text.trim()
+      ) {
         return res.status(502).json({
           code: "INVALID_TRANSCRIPTION",
           message:
@@ -499,13 +487,13 @@ router.post(
 
         track,
 
-        transcript: data.text,
+        transcript: data.text.trim(),
 
         detectedLanguage: data.language || null,
 
         duration: data.duration ?? null,
 
-        words: data.words || [],
+        words: Array.isArray(data.words) ? data.words : [],
 
         analysisStatus: "transcription_only",
 
@@ -514,7 +502,6 @@ router.post(
       });
 
     } catch (error) {
-
       if (
         error.name === "TimeoutError" ||
         error.name === "AbortError"

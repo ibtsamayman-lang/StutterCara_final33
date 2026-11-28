@@ -10,6 +10,7 @@ import { useI18n } from 'vue-i18n'
 import PageHeader from '../../components/PageHeader.vue'
 import { setLanguage } from '../../i18n'
 import { session } from '../../stores/session'
+import { getToken } from '../../api'
 
 const { locale } = useI18n({ useScope: 'global' })
 
@@ -53,9 +54,9 @@ const ui = computed(() => lang.value === 'ar' ? {
   word4: 'كرة',
   word5: 'فراشة',
 
-  micUnavailable: 'التعرف على الكلام مش متاح في المتصفح ده. جرب Chrome أو Edge.',
+  micUnavailable: 'تسجيل الصوت مش متاح في المتصفح ده. جرب Chrome أو Edge.',
   micDenied: 'المتصفح منع استخدام الميكروفون. راجع إذن الميكروفون.',
-  micError: 'حصلت مشكلة أثناء الاستماع. جرب تاني.',
+  micError: 'حصلت مشكلة أثناء التسجيل. جرب تاني.',
   noSpeech: 'ما وصلنيش كلام واضح. خد وقتك وجرب تاني.',
   speechUnavailable: 'تشغيل الصوت مش متاح في المتصفح الحالي.',
   networkError: 'تعذر الاتصال بخدمة التعرف على الكلام. تأكد من الإنترنت.',
@@ -142,9 +143,9 @@ const ui = computed(() => lang.value === 'ar' ? {
   word4: 'Ball',
   word5: 'Butterfly',
 
-  micUnavailable: 'Speech recognition is unavailable. Try Chrome or Edge.',
+  micUnavailable: 'Audio recording is unavailable. Try Chrome or Edge.',
   micDenied: 'Microphone access was denied. Check your browser permissions.',
-  micError: 'There was a problem while listening. Try again.',
+  micError: 'There was a problem while recording. Try again.',
   noSpeech: 'I could not hear clear speech. Take your time and try again.',
   speechUnavailable: 'Audio playback is unavailable.',
   networkError: 'Could not connect to speech recognition.',
@@ -197,6 +198,20 @@ const ui = computed(() => lang.value === 'ar' ? {
 })
 
 // ============================================
+// API CONFIGURATION
+// ============================================
+
+const configuredApiUrl =
+  import.meta.env.VITE_API_URL ||
+  'http://localhost:5000/api'
+
+const apiBase = configuredApiUrl
+  .replace(/\/+$/, '')
+  .endsWith('/api')
+  ? configuredApiUrl.replace(/\/+$/, '')
+  : `${configuredApiUrl.replace(/\/+$/, '')}/api`
+
+// ============================================
 // WORDS
 // ============================================
 
@@ -228,7 +243,6 @@ const practice = ref({
 })
 
 const stage = ref('ready')
-
 const messages = ref([])
 
 const listening = ref(false)
@@ -250,12 +264,12 @@ const progress = computed(() =>
   )
 )
 
-const stageText = computed(() => {
-  return ui.value.stages[stage.value]
-})
+const stageText = computed(() =>
+  ui.value.stages[stage.value]
+)
 
 // ============================================
-// AUDIO RECORDING
+// AUDIO RECORDING STATE
 // ============================================
 
 let mediaRecorder = null
@@ -268,112 +282,6 @@ let nextMessageId = 1
 
 let requestController = null
 let isUnmounted = false
-
-// ============================================
-// API CONFIGURATION
-// ============================================
-
-const configuredApiUrl =
-  import.meta.env.VITE_API_URL ||
-  'http://localhost:5000/api'
-
-const apiBase = configuredApiUrl
-  .replace(/\/+$/, '')
-  .endsWith('/api')
-  ? configuredApiUrl.replace(/\/+$/, '')
-  : `${configuredApiUrl.replace(/\/+$/, '')}/api`
-
-// ============================================
-// AUTHENTICATION
-// ============================================
-
-function extractToken(value, depth = 0) {
-  if (!value || depth > 4) return ''
-
-  if (typeof value === 'string') {
-    const trimmed = value.trim()
-
-    if (
-      trimmed.split('.').length === 3 &&
-      trimmed.length > 30
-    ) {
-      return trimmed
-    }
-
-    try {
-      return extractToken(
-        JSON.parse(trimmed),
-        depth + 1
-      )
-    } catch {
-      return ''
-    }
-  }
-
-  if (typeof value !== 'object') return ''
-
-  const directToken =
-    value.token ||
-    value.accessToken ||
-    value.access_token ||
-    value.jwt
-
-  if (
-    typeof directToken === 'string' &&
-    directToken.trim()
-  ) {
-    return directToken.trim()
-  }
-
-  for (const key of [
-    'session',
-    'auth',
-    'user',
-    'data',
-    'result'
-  ]) {
-    if (value[key]) {
-      const found = extractToken(
-        value[key],
-        depth + 1
-      )
-
-      if (found) return found
-    }
-  }
-
-  return ''
-}
-
-function getAuthToken() {
-  const fromSession = extractToken(session)
-
-  if (fromSession) return fromSession
-
-  try {
-    for (
-      let i = 0;
-      i < localStorage.length;
-      i++
-    ) {
-      const key = localStorage.key(i)
-
-      if (!key) continue
-
-      if (/token|auth|session/i.test(key)) {
-        const value = localStorage.getItem(key)
-
-        const found = extractToken(value)
-
-        if (found) return found
-      }
-    }
-  } catch {
-    // Storage unavailable.
-  }
-
-  return ''
-}
 
 // ============================================
 // CHAT
@@ -449,9 +357,7 @@ function speak(text, onFinished) {
     typeof window.SpeechSynthesisUtterance ===
       'undefined'
   ) {
-    statusMessage.value =
-      ui.value.speechUnavailable
-
+    statusMessage.value = ui.value.speechUnavailable
     return
   }
 
@@ -550,9 +456,7 @@ function evaluateAttempt(heardText) {
       REQUIRED_SUCCESSES
     ) {
       practice.value.isCompleted = true
-
       practice.value.completedWords++
-
       stage.value = 'completed'
 
       return 'completed'
@@ -563,9 +467,7 @@ function evaluateAttempt(heardText) {
     return 'correct'
   }
 
-  // Incorrect recognition resets the success streak.
   practice.value.successfulAttempts = 0
-
   stage.value = 'feedback'
 
   return 'retry'
@@ -585,13 +487,12 @@ function cancelPendingRequest() {
 }
 
 async function sendToArkan(userText, evaluation) {
-  const token = getAuthToken()
+  const token = getToken()
 
   if (!token) {
     const message = ui.value.loginRequired
 
     addMessage('coach', message)
-
     statusMessage.value = message
 
     return
@@ -600,7 +501,6 @@ async function sendToArkan(userText, evaluation) {
   cancelPendingRequest()
 
   const controller = new AbortController()
-
   requestController = controller
 
   thinking.value = true
@@ -616,9 +516,7 @@ async function sendToArkan(userText, evaluation) {
 
   const evaluationContext = {
     targetWord: currentWord.value,
-
     heardWord: userText,
-
     evaluation,
 
     attempts: practice.value.attempts,
@@ -646,17 +544,13 @@ async function sendToArkan(userText, evaluation) {
 
           headers: {
             'Content-Type': 'application/json',
-
             Authorization: `Bearer ${token}`
           },
 
           body: JSON.stringify({
             message: userText,
-
             language: lang.value,
-
             history,
-
             practiceContext: evaluationContext
           }),
 
@@ -695,7 +589,6 @@ async function sendToArkan(userText, evaluation) {
     }
 
     addMessage('coach', reply)
-
     statusMessage.value = ''
 
     speak(reply)
@@ -719,14 +612,12 @@ async function sendToArkan(userText, evaluation) {
       }
 
       statusMessage.value = message
-
       addMessage('coach', message)
     }
 
   } finally {
     if (requestController === controller) {
       requestController = null
-
       thinking.value = false
     }
   }
@@ -749,10 +640,8 @@ async function handleAttempt(heardText) {
 
   if (result === 'completed') {
     feedback = ui.value.completed
-
   } else if (result === 'correct') {
     feedback = getEncouragement()
-
   } else {
     feedback = ui.value.retry
   }
@@ -761,23 +650,36 @@ async function handleAttempt(heardText) {
 
   speak(feedback)
 
-  // Send attempt and practice context to AI.
   await sendToArkan(heardText, result)
 }
 
 // ============================================
-// MICROPHONE - REAL AUDIO RECORDING
+// AUDIO RECORDING HELPERS
 // ============================================
 
-function stopListening() {
-  shouldUploadRecording = false
-
+function clearRecordingTimeout() {
   if (recordingTimeout) {
     clearTimeout(recordingTimeout)
     recordingTimeout = null
   }
+}
 
-  if (mediaRecorder && mediaRecorder.state !== 'inactive') {
+function releaseAudioStream() {
+  if (audioStream) {
+    audioStream.getTracks().forEach(track => track.stop())
+    audioStream = null
+  }
+}
+
+function stopListening() {
+  shouldUploadRecording = false
+
+  clearRecordingTimeout()
+
+  if (
+    mediaRecorder &&
+    mediaRecorder.state !== 'inactive'
+  ) {
     try {
       mediaRecorder.stop()
     } catch (error) {
@@ -785,10 +687,7 @@ function stopListening() {
     }
   }
 
-  if (audioStream) {
-    audioStream.getTracks().forEach(track => track.stop())
-    audioStream = null
-  }
+  releaseAudioStream()
 
   if (!mediaRecorder || mediaRecorder.state === 'inactive') {
     mediaRecorder = null
@@ -798,8 +697,22 @@ function stopListening() {
   listening.value = false
 }
 
+function getAudioExtension(mimeType) {
+  const mime = String(mimeType || '').toLowerCase()
+
+  if (mime.includes('mp4')) return 'mp4'
+  if (mime.includes('ogg')) return 'ogg'
+  if (mime.includes('wav')) return 'wav'
+
+  return 'webm'
+}
+
+// ============================================
+// UPLOAD AUDIO TO GROK THROUGH BACKEND
+// ============================================
+
 async function uploadAudio(blob) {
-  const token = getAuthToken()
+  const token = getToken()
 
   if (!token) {
     statusMessage.value = ui.value.loginRequired
@@ -815,34 +728,47 @@ async function uploadAudio(blob) {
   }
 
   const controller = new AbortController()
+
   requestController = controller
+
   thinking.value = true
   stage.value = 'analyzing'
   statusMessage.value = ui.value.analyzing
 
   const formData = new FormData()
-  const mime = (blob.type || '').toLowerCase()
-  const extension = mime.includes('mp4') ? 'mp4'
-    : mime.includes('ogg') ? 'ogg'
-    : mime.includes('wav') ? 'wav'
-    : 'webm'
 
-  formData.append('audio', blob, `recording.${extension}`)
+  const extension = getAudioExtension(blob.type)
+
+  formData.append(
+    'audio',
+    blob,
+    `recording.${extension}`
+  )
+
   formData.append('language', lang.value)
 
   try {
-    const timeoutId = window.setTimeout(() => controller.abort(), 65000)
+    const timeoutId = window.setTimeout(() => {
+      controller.abort()
+    }, 65000)
+
     let response
 
     try {
-      response = await fetch(`${apiBase}/arkan/analyze-speech`, {
-        method: 'POST',
-        headers: {
-          Authorization: `Bearer ${token}`
-        },
-        body: formData,
-        signal: controller.signal
-      })
+      response = await fetch(
+        `${apiBase}/arkan/analyze-speech`,
+        {
+          method: 'POST',
+
+          headers: {
+            Authorization: `Bearer ${token}`
+          },
+
+          body: formData,
+
+          signal: controller.signal
+        }
+      )
     } finally {
       window.clearTimeout(timeoutId)
     }
@@ -850,16 +776,24 @@ async function uploadAudio(blob) {
     const data = await response.json().catch(() => ({}))
 
     if (!response.ok) {
-      if (response.status === 401 || response.status === 403) {
+      if (
+        response.status === 401 ||
+        response.status === 403
+      ) {
         throw new Error('AUTH_ERROR')
       }
+
       if (response.status === 503) {
         throw new Error('AI_UNAVAILABLE')
       }
-      throw new Error(data.message || 'UPLOAD_ERROR')
+
+      console.error('Speech API error:', data)
+
+      throw new Error('UPLOAD_ERROR')
     }
 
-    const recognizedText = String(data.transcript || '').trim()
+    const recognizedText =
+      String(data.transcript || '').trim()
 
     if (!recognizedText) {
       statusMessage.value = ui.value.noSpeech
@@ -870,7 +804,7 @@ async function uploadAudio(blob) {
     transcript.value = recognizedText
     statusMessage.value = ''
 
-    // Continue through the existing word-practice and Arkan chat flow.
+    // Use Grok's transcript in the existing practice flow.
     await handleAttempt(recognizedText)
 
   } catch (error) {
@@ -899,20 +833,26 @@ async function uploadAudio(blob) {
   }
 }
 
+// ============================================
+// START / STOP RECORDING
+// ============================================
+
 async function talkToArkan() {
-  // The same button acts as Stop while a recording is active.
-  if (mediaRecorder && mediaRecorder.state === 'recording') {
+  // Stop button: finish recording and upload it.
+  if (
+    mediaRecorder &&
+    mediaRecorder.state === 'recording'
+  ) {
     shouldUploadRecording = true
 
-    if (recordingTimeout) {
-      clearTimeout(recordingTimeout)
-      recordingTimeout = null
-    }
+    clearRecordingTimeout()
 
-    mediaRecorder.stop()
     listening.value = false
     stage.value = 'analyzing'
     statusMessage.value = ui.value.analyzing
+
+    mediaRecorder.stop()
+
     return
   }
 
@@ -923,7 +863,10 @@ async function talkToArkan() {
     return
   }
 
-  if (!navigator.mediaDevices?.getUserMedia || typeof MediaRecorder === 'undefined') {
+  if (
+    !navigator.mediaDevices?.getUserMedia ||
+    typeof MediaRecorder === 'undefined'
+  ) {
     statusMessage.value = ui.value.micUnavailable
     addMessage('coach', ui.value.micUnavailable)
     return
@@ -937,7 +880,14 @@ async function talkToArkan() {
   statusMessage.value = ''
 
   try {
-    audioStream = await navigator.mediaDevices.getUserMedia({ audio: true })
+    audioStream = await navigator.mediaDevices.getUserMedia({
+      audio: {
+        echoCancellation: true,
+        noiseSuppression: true,
+        autoGainControl: true
+      }
+    })
+
     audioChunks = []
 
     const supportedTypes = [
@@ -947,7 +897,9 @@ async function talkToArkan() {
       'audio/ogg;codecs=opus'
     ]
 
-    const mimeType = supportedTypes.find(type => MediaRecorder.isTypeSupported(type)) || ''
+    const mimeType = supportedTypes.find(type =>
+      MediaRecorder.isTypeSupported(type)
+    ) || ''
 
     mediaRecorder = mimeType
       ? new MediaRecorder(audioStream, { mimeType })
@@ -969,15 +921,23 @@ async function talkToArkan() {
 
     recorder.onerror = event => {
       console.error('MediaRecorder error:', event.error)
+
       shouldUploadRecording = false
-      statusMessage.value = ui.value.micError
-      stage.value = 'ready'
+
+      clearRecordingTimeout()
+      releaseAudioStream()
+
       listening.value = false
+      stage.value = 'ready'
+      statusMessage.value = ui.value.micError
     }
 
     recorder.onstop = async () => {
       const uploadAfterStop = shouldUploadRecording
+
       shouldUploadRecording = false
+
+      clearRecordingTimeout()
 
       const audioBlob = new Blob(audioChunks, {
         type: recorder.mimeType || mimeType || 'audio/webm'
@@ -985,10 +945,7 @@ async function talkToArkan() {
 
       audioChunks = []
 
-      if (audioStream) {
-        audioStream.getTracks().forEach(track => track.stop())
-        audioStream = null
-      }
+      releaseAudioStream()
 
       if (mediaRecorder === recorder) {
         mediaRecorder = null
@@ -1006,26 +963,38 @@ async function talkToArkan() {
     }
 
     shouldUploadRecording = false
+
     recorder.start()
 
-    // Stop automatically after 30 seconds and upload the recording.
+    // Maximum recording duration: 30 seconds.
     recordingTimeout = window.setTimeout(() => {
-      if (mediaRecorder === recorder && recorder.state === 'recording') {
+      if (
+        mediaRecorder === recorder &&
+        recorder.state === 'recording'
+      ) {
         shouldUploadRecording = true
+
         recorder.stop()
+
         listening.value = false
         stage.value = 'analyzing'
         statusMessage.value = ui.value.analyzing
       }
+
       recordingTimeout = null
     }, 30000)
 
   } catch (error) {
     console.error('Microphone error:', error)
+
     stopListening()
+
     stage.value = 'ready'
 
-    if (error.name === 'NotAllowedError' || error.name === 'PermissionDeniedError') {
+    if (
+      error.name === 'NotAllowedError' ||
+      error.name === 'PermissionDeniedError'
+    ) {
       statusMessage.value = ui.value.micDenied
     } else {
       statusMessage.value = ui.value.micError
@@ -1049,27 +1018,20 @@ function hearWord() {
 }
 
 function nextWord() {
-  if (!practice.value.isCompleted) {
-    return
-  }
+  if (!practice.value.isCompleted) return
 
   stopListening()
-
   cancelPendingRequest()
-
   cancelSpeech()
 
   wordIndex.value =
     (wordIndex.value + 1) % words.value.length
 
   practice.value.attempts = 0
-
   practice.value.successfulAttempts = 0
-
   practice.value.isCompleted = false
 
   transcript.value = ''
-
   statusMessage.value = ''
 
   stage.value = 'ready'
@@ -1084,23 +1046,17 @@ function nextWord() {
 
 function restartPractice() {
   stopListening()
-
   cancelPendingRequest()
-
   cancelSpeech()
 
   wordIndex.value = 0
 
   practice.value.attempts = 0
-
   practice.value.successfulAttempts = 0
-
   practice.value.completedWords = 0
-
   practice.value.isCompleted = false
 
   transcript.value = ''
-
   statusMessage.value = ''
 
   stage.value = 'ready'
@@ -1118,9 +1074,7 @@ function restartPractice() {
 
 function changeLanguage(language) {
   stopListening()
-
   cancelPendingRequest()
-
   cancelSpeech()
 
   setLanguage(language)
@@ -1128,7 +1082,6 @@ function changeLanguage(language) {
   messages.value = []
 
   transcript.value = ''
-
   statusMessage.value = ''
 
   stage.value = 'ready'
@@ -1148,9 +1101,7 @@ onBeforeUnmount(() => {
   isUnmounted = true
 
   stopListening()
-
   cancelPendingRequest()
-
   cancelSpeech()
 })
 </script>
@@ -1165,8 +1116,6 @@ onBeforeUnmount(() => {
       :title="ui.title"
       :subtitle="ui.subtitle"
     />
-
-    <!-- LANGUAGE -->
 
     <div class="language-bar">
 
@@ -1189,8 +1138,6 @@ onBeforeUnmount(() => {
     </div>
 
     <div class="coach-layout">
-
-      <!-- ARKAN PROFILE -->
 
       <aside class="panel coach-profile">
 
@@ -1354,11 +1301,7 @@ onBeforeUnmount(() => {
 
       </aside>
 
-      <!-- CONVERSATION -->
-
       <section class="panel conversation">
-
-        <!-- WORD CARD -->
 
         <div class="prompt-card">
 
@@ -1383,8 +1326,6 @@ onBeforeUnmount(() => {
           </button>
 
         </div>
-
-        <!-- PROGRESS -->
 
         <div class="practice-progress">
 
@@ -1426,8 +1367,6 @@ onBeforeUnmount(() => {
 
         </div>
 
-        <!-- CHAT -->
-
         <div
           class="chat-window"
           aria-live="polite"
@@ -1441,9 +1380,7 @@ onBeforeUnmount(() => {
           >
 
             <span class="message-avatar">
-
               {{ message.role === 'coach' ? '🧑🏻‍🏫' : '🧒' }}
-
             </span>
 
             <div class="message-bubble">
@@ -1473,8 +1410,6 @@ onBeforeUnmount(() => {
 
         </div>
 
-        <!-- TRANSCRIPT -->
-
         <p
           v-if="transcript"
           class="heard-text"
@@ -1488,8 +1423,6 @@ onBeforeUnmount(() => {
 
         </p>
 
-        <!-- STATUS -->
-
         <p
           v-if="statusMessage"
           class="status-message"
@@ -1497,8 +1430,6 @@ onBeforeUnmount(() => {
         >
           {{ statusMessage }}
         </p>
-
-        <!-- ACTIONS -->
 
         <div class="conversation-actions">
 
@@ -1532,8 +1463,6 @@ onBeforeUnmount(() => {
           </button>
 
         </div>
-
-        <!-- COMPLETION -->
 
         <div
           v-if="practice.isCompleted"

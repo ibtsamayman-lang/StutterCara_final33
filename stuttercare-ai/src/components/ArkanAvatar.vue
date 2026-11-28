@@ -11,9 +11,9 @@ defineProps({ state: { type: String, default: 'idle' }, size: { type: Number, de
       <path d="M20 54 C20 24 100 24 100 54 C92 40 28 40 20 54 Z" fill="var(--brand-deep)" />
       <rect x="12" y="50" width="12" height="26" rx="6" fill="var(--brand)" />
       <rect x="96" y="50" width="12" height="26" rx="6" fill="var(--brand)" />
-      <g class="eyes"><ellipse cx="45" cy="60" rx="4.5" ry="5.5" fill="#2a1a5e" /><ellipse cx="75" cy="60" rx="4.5" ry="5.5" fill="#2a1a5e" /></g>
+      <g class="eyes"><ellipse cx="45" cy="60" rx="4.5" ry="5.5" fill="#0a2f45" /><ellipse cx="75" cy="60" rx="4.5" ry="5.5" fill="#0a2f45" /></g>
       <circle cx="36" cy="74" r="6" fill="#ffb4b4" opacity=".55" /><circle cx="84" cy="74" r="6" fill="#ffb4b4" opacity=".55" />
-      <path v-if="state !== 'speaking'" :d="state === 'happy' ? 'M44 78 Q60 96 76 78' : 'M48 80 Q60 88 72 80'" fill="none" stroke="#2a1a5e" stroke-width="3.5" stroke-linecap="round" />
+      <path v-if="state !== 'speaking'" :d="state === 'happy' ? 'M44 78 Q60 96 76 78' : 'M48 80 Q60 88 72 80'" fill="none" stroke="#0a2f45" stroke-width="3.5" stroke-linecap="round" />
       <ellipse v-else class="mouth" cx="60" cy="82" rx="9" ry="6" fill="#7a2d4a" />
     </svg>
     <span v-if="state === 'happy'" class="spark s1">✦</span><span v-if="state === 'happy'" class="spark s2">✦</span>
@@ -27,7 +27,7 @@ defineProps({ state: { type: String, default: 'idle' }, size: { type: Number, de
 .eyes { transform-origin: 60px 60px; animation: blink 4.5s infinite; }
 .speaking .mouth { transform-origin: 60px 82px; animation: talk .35s infinite alternate; }
 .speaking { animation: bob 1s infinite; }
-.spark { position: absolute; color: var(--sun, #ffc83d); font-size: 1.4rem; animation: pop 1s infinite; }
+.spark { position: absolute; color: var(--sun, #f2a93b); font-size: 1.4rem; animation: pop 1s infinite; }
 .s1 { top: 0; inset-inline-end: 6px; } .s2 { top: 18px; inset-inline-start: 0; animation-delay: .4s; }
 @keyframes ripple { 0% { opacity: .9; transform: scale(.9); } 100% { opacity: 0; transform: scale(1.15); } }
 @keyframes blink { 0%, 94%, 100% { transform: scaleY(1); } 97% { transform: scaleY(.1); } }

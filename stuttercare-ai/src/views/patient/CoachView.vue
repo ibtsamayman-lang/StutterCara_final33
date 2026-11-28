@@ -5,7 +5,9 @@ import PageHeader from '../../components/PageHeader.vue'
 import ArkanAvatar from '../../components/ArkanAvatar.vue'
 import { session, addResult, saveProfile } from '../../stores/session'
 import { createListener, speak, stopSpeaking, recognitionSupported, checkVoice } from '../../utils/speech'
-import { evaluateAttempt, sayFor, personalize, WORDS, DRILL_TARGET, wordScore } from '../../utils/coachLogic'
+import { evaluateAttempt, sayFor, personalize, WORDS, wordScore } from '../../utils/coachLogic'
+import { analyzeAttempt, describeEvents } from '../../utils/attemptAnalysis'
+import { startLevels } from '../../utils/audioLevels'
 import { lang, speechLang } from '../../i18n'
 
 const S = () => sayFor(lang.value)
@@ -26,9 +28,12 @@ const started = ref(false)
 const messages = ref([])
 const phase = ref('idle') // idle | speaking | listening | thinking | done
 const drill = ref(false)
-const streak = ref(0)
+const streak = ref(0) // smooth, correct repetitions done so far
+const rounds = ref(session.track === 'kids' ? 5 : 3) // how many times Arkan makes you repeat each word
 const misses = ref(0)
 const silences = ref(0)
+const bumps = ref(0) // right word, but with a repeated / stretched / stuck moment
+let totals = { repetition: 0, prolongation: 0, block: 0 }
 const autoListen = ref(true)
 const error = ref('')
 const saved = ref(false)
@@ -66,7 +71,8 @@ function newWord() {
   checkVoice(speechLang).then((r) => { voiceOk.value = r.ok })
   const options = pool.value.filter((w) => w !== word.value)
   word.value = options[Math.floor(Math.random() * options.length)]
-  drill.value = false; streak.value = 0; misses.value = 0; silences.value = 0
+  drill.value = true; streak.value = 0; misses.value = 0; silences.value = 0; bumps.value = 0
+  totals = { repetition: 0, prolongation: 0, block: 0 }
   error.value = ''; saved.value = false
   startedAt = Date.now()
   begin(seq)
@@ -88,13 +94,17 @@ async function listen(my) {
   if (stale(my)) return
   error.value = ''
   phase.value = 'listening'
+  const lv = await startLevels(50) // measures the voice itself, so stuttering is found even when the word is right
   let res
-  try { res = await listener.listen() } catch (e) { return micError(e, my) }
+  try { res = await listener.listen() } catch (e) { lv?.stop(); return micError(e, my) }
+  const audio = lv ? await lv.stop() : null
   if (stale(my)) return
   phase.value = 'thinking'
   const alts = res.alternatives.map((a) => a.text)
   if (alts[0]) push('you', alts[0])
-  await handle(evaluateAttempt(alts, word.value), my)
+  const ev = evaluateAttempt(alts, word.value)
+  const fluency = ev.status === 'correct' ? analyzeAttempt({ ...(audio ?? {}), alternatives: alts, target: word.value }) : null
+  await handle(ev, my, fluency)
 }
 
 function micError(e, my) {
@@ -111,7 +121,7 @@ function micError(e, my) {
   }[e.code] || 'Something went wrong with the microphone. Tap Talk to try again.'
 }
 
-async function handle(r, my) {
+async function handle(r, my, fluency = null) {
   if (r.status === 'silence') {
     silences.value++
     if (silences.value >= 2) { phase.value = 'idle'; return arkan(S().idle) }
@@ -120,16 +130,31 @@ async function handle(r, my) {
   }
   silences.value = 0
   if (r.status === 'correct') {
-    if (!drill.value) return finish(my, false)
+    if (fluency && !fluency.smooth) {
+      // Said correctly, but not smoothly: coach the easy start instead of just accepting it.
+      bumps.value++
+      for (const k of Object.keys(totals)) totals[k] += fluency.events[k]
+      if (bumps.value >= 5) return finish(my, false)
+      await arkan(S().bumpy(word.value, describeEvents(fluency.events, lang.value)))
+      if (stale(my)) return
+      await arkan(S().easyTip())
+      if (stale(my)) return
+      await speak(word.value, { lang: speechLang, rate: 0.55 })
+      if (stale(my)) return
+      await arkan(S().repeatAfter(word.value))
+      return stale(my) ? undefined : next(my)
+    }
     streak.value++
-    if (streak.value >= DRILL_TARGET) return finish(my, false)
-    await arkan(S().correctDrill(streak.value, DRILL_TARGET, word.value))
+    if (streak.value >= rounds.value) return finish(my, false)
+    // Not done yet: praise, show the way again (a bit faster each round), then listen again.
+    await arkan(S().round(streak.value, rounds.value, word.value, isKid.value))
+    if (stale(my)) return
+    await speak(word.value, { lang: speechLang, rate: Math.min(0.9, 0.5 + 0.1 * streak.value) })
     return stale(my) ? undefined : next(my)
   }
   // wrong or close: switch to "repeat after me" practice
-  misses.value++; streak.value = 0
+  misses.value++ // a miss does not erase the repetitions already done
   if (misses.value >= 6) return finish(my, true)
-  drill.value = true
   const slow = misses.value >= 3
   await arkan(slow ? S().slower(word.value) : r.status === 'close' ? S().close(r.heard, word.value) : S().wrong(r.heard, word.value))
   if (stale(my)) return
@@ -141,11 +166,11 @@ async function handle(r, my) {
 
 async function finish(my, skipped) {
   phase.value = 'done'
-  const score = wordScore(misses.value, skipped)
+  const score = wordScore(misses.value + Math.ceil(bumps.value / 2), skipped)
   wordsDone.value++
-  await arkan(skipped ? S().skip : drill.value ? S().drillDone(word.value, DRILL_TARGET) : S().correctFirst(word.value))
+  await arkan(skipped ? S().skip : (bumps.value ? S().smoothDone(word.value, rounds.value) : S().drillDone(word.value, rounds.value)))
   try {
-    await addResult({ kind: 'coach', exerciseId: 'coach', word: word.value, attempts: misses.value + 1, score, duration: Math.round((Date.now() - startedAt) / 1000), measured: true })
+    await addResult({ kind: 'coach', exerciseId: 'coach', word: word.value, attempts: misses.value + bumps.value + 1, repetitions: totals.repetition, prolongations: totals.prolongation, pauses: totals.block, score, duration: Math.round((Date.now() - startedAt) / 1000), measured: true })
     if (!stale(my)) saved.value = true
   } catch (e) { error.value = 'Your result could not be saved: ' + e.message }
   if (!stale(my)) phase.value = 'done'
@@ -178,6 +203,7 @@ onBeforeUnmount(() => { seq++; listener.stop(); stopSpeaking() })
           </label>
           <button class="pill ghost small" :disabled="nickBusy || !nick.trim()" @click="saveNick">{{ t('Save') }}</button>
         </div>
+        <div class="rounds"><span>{{ t('Repeat each word') }}</span><button v-for="n in [3, 5, 7]" :key="n" :class="['pill small', { ghost: rounds !== n }]" @click="rounds = n">{{ n }}</button></div>
         <button class="pill sun" :disabled="!recognitionSupported" @click="newWord">{{ t('Start practice') }}</button>
         <p class="muted small">{{ t('Arkan is an AI practice coach, not a doctor or therapist.') }}</p>
       </div>
@@ -187,8 +213,8 @@ onBeforeUnmount(() => { seq++; listener.stop(); stopSpeaking() })
           <button class="pill ghost small" @click="hear">{{ t('Hear the word') }}</button>
         </div>
         <div v-if="drill" class="dots" :aria-label="t('Repeat practice progress')">
-          <span v-for="n in DRILL_TARGET" :key="n" :class="{ on: n <= streak }" />
-          <small class="muted">{{ t('say it') }} {{ DRILL_TARGET }} {{ t('times in a row') }}</small>
+          <span v-for="n in rounds" :key="n" :class="{ on: n <= streak }" />
+          <small class="muted">{{ t('say it') }} {{ rounds }} {{ t('times in a row') }}</small>
         </div>
         <div ref="listRef" class="chat" aria-live="polite">
           <div v-for="m in messages" :key="m.id" :class="['bubble', m.from]">{{ m.text }}</div>
@@ -218,6 +244,7 @@ onBeforeUnmount(() => { seq++; listener.stop(); stopSpeaking() })
 .small { font-size: .85rem; }
 .auto { margin-top: 10px; font-size: .9rem; display: flex; gap: 8px; align-items: center; }
 .main { display: flex; flex-direction: column; gap: 14px; }
+.rounds { display: flex; gap: 8px; align-items: center; justify-content: center; flex-wrap: wrap; }
 .nick { display: flex; gap: 10px; align-items: end; flex-wrap: wrap; justify-content: center; }
 .nick input { display: block; margin-top: 6px; font: inherit; padding: 10px 14px; border-radius: 14px; border: 2px solid var(--line); }
 .start { text-align: center; display: flex; flex-direction: column; gap: 16px; align-items: center; padding: 30px 0; }
@@ -230,7 +257,7 @@ onBeforeUnmount(() => { seq++; listener.stop(); stopSpeaking() })
 .bubble { max-width: 85%; padding: 10px 16px; border-radius: 18px; line-height: 1.45; }
 .bubble.arkan { background: var(--lav-soft); align-self: flex-start; border-bottom-left-radius: 4px; }
 .bubble.you { background: var(--sun); color: var(--ink); align-self: flex-end; border-bottom-right-radius: 4px; }
-.status { font-weight: 700; color: #5d5580; }
+.status { font-weight: 700; color: #546a7a; }
 .status.listening { color: var(--brand); animation: pulse 1.2s infinite; }
 @keyframes pulse { 50% { opacity: .45; } }
 .err { color: var(--berry); }

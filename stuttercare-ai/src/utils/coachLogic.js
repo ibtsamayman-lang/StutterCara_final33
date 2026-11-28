@@ -50,6 +50,17 @@ const EN = {
   repeatAfter: (w) => pick([`Now you. Say: "${w}".`, `Repeat after me: "${w}".`, `Your turn: "${w}".`]),
   slower: (w) => `No problem. Take a slow breath. Let the sound start softly: "${w}".`,
   silence: (w) => pick([`Take your time. Say: "${w}".`, `I'm listening. Whenever you're ready: "${w}".`]),
+  bumpy: (w, what) => `You said "${w}" correctly, and I noticed ${what}. Let's try it again with a soft, smooth start.`,
+  easyTip: () => 'Breathe out first, then glide into the sound without pressing.',
+  smoothDrill: (n, total, w) => `Smooth! That's ${n} of ${total}. Again, nice and easy: "${w}".`,
+  smoothDone: (w, total) => `Beautiful! ${total} smooth ones in a row. That is exactly the easy start we practice.`,
+  round: (n, total, w, kid) => {
+    if (n === total - 1) return (kid ? `Almost done! One more time, as smooth as you can: "${w}".` : `Last one. Keep the start soft: "${w}".`) + ` (${n}/${total})`
+    const steps = kid
+      ? [`Great! Let's do it again, nice and slow: "${w}".`, `Yes! Again, with a big smile: "${w}".`, `Super! Now a little softer, like a whisper: "${w}".`, `Wonderful! Once more, like you are calling a friend: "${w}".`]
+      : [`Good. Again, calmly and slowly: "${w}".`, `Again, at your natural pace: "${w}".`, `Once more, as if you were in a real conversation: "${w}".`, `Again, keeping the start soft: "${w}".`]
+    return steps[(n - 1) % steps.length] + ` (${n}/${total})`
+  },
   idle: `I'll wait here. Tap "Talk to Arkan" when you're ready.`,
   skip: `That one is tricky today, and that is okay. Let's try a different word and come back to it later.`
 }
@@ -64,6 +75,17 @@ const AR = {
   repeatAfter: (w) => pick([`دورك دلوقتي. قول: "${w}".`, `كرر ورايا: "${w}".`, `جاء دورك: "${w}".`]),
   slower: (w) => `ولا يهمك. خد نفس بطيء. وابدأ الصوت بهدوء: "${w}".`,
   silence: (w) => pick([`خد وقتك. قول: "${w}".`, `أنا سامعك. وقت ما تكون جاهز: "${w}".`]),
+  bumpy: (w, what) => `قلت "${w}" صح، ولاحظت ${what}. يلا نجرّبها تاني ببداية ناعمة وسلسة.`,
+  easyTip: () => 'أخرج نفس الأول، وبعدين انزلق في الصوت من غير ما تضغط.',
+  smoothDrill: (n, total, w) => `سلسة! دي ${n} من ${total}. كمان مرة بهدوء: "${w}".`,
+  smoothDone: (w, total) => `جميل! ${total} مرات سلسة ورا بعض. ده بالظبط البداية السهلة اللي بنتدرب عليها.`,
+  round: (n, total, w, kid) => {
+    if (n === total - 1) return (kid ? `قربنا نخلّص! مرة كمان بأحسن سلاسة تقدر عليها: "${w}".` : `آخر مرة. خلّي البداية ناعمة: "${w}".`) + ` (${n}/${total})`
+    const steps = kid
+      ? [`برافو! يلا نعيدها تاني، بهدوء وببطء: "${w}".`, `أيوه! كمان مرة، وانت مبتسم: "${w}".`, `ممتاز! دلوقتي بصوت أهدى شوية، زي الهمس: "${w}".`, `رائع! مرة كمان، كأنك بتنادي على صاحبك: "${w}".`]
+      : [`كويس. كمان مرة، بهدوء وببطء: "${w}".`, `كمان مرة، بسرعتك الطبيعية: "${w}".`, `مرة كمان، كأنك في محادثة حقيقية: "${w}".`, `كمان مرة، وخلّي البداية ناعمة: "${w}".`]
+    return steps[(n - 1) % steps.length] + ` (${n}/${total})`
+  },
   idle: `هستنى هنا. اضغط "كلم أركان" لما تكون جاهز.`,
   skip: `الكلمة دي صعبة النهارده، وده عادي. يلا نجرب كلمة تانية ونرجع لها بعدين.`
 }

@@ -1,11 +1,12 @@
 <script setup>
 import { reactive, ref, computed } from 'vue'
 import { useRouter } from 'vue-router'
-import { lang, t } from '../../i18n'
+import { useI18n } from 'vue-i18n'
 import AppButton from '../../components/AppButton.vue'
 import TextField from '../../components/TextField.vue'
 
 const router = useRouter()
+const { t, locale } = useI18n({ useScope: 'global' })
 
 // Backend API URL
 const API_BASE = (
@@ -14,7 +15,7 @@ const API_BASE = (
 
 // Account roles: Arabic and English
 const roles = computed(() => {
-  const isArabic = lang.value === 'ar'
+  const isArabic = locale.value === 'ar'
 
   return [
     {
@@ -78,7 +79,7 @@ function validate() {
   const e = {}
 
   if (form.name.trim().length < 2) {
-    e.name = t('Enter your full name.')
+    e.name = t('register.errors.name')
   }
 
   if (form.role === 'patient') {
@@ -95,7 +96,7 @@ function validate() {
   }
 
   if (!/^\S+@\S+\.\S+$/.test(form.email.trim())) {
-    e.email = t('Enter a valid email address.')
+    e.email = t('register.errors.email')
   }
 
   if (!isPasswordStrong.value) {
@@ -103,11 +104,11 @@ function validate() {
   }
 
   if (form.confirm !== form.password) {
-    e.confirm = t('Passwords do not match.')
+    e.confirm = t('register.errors.confirm')
   }
 
   if (!form.consent) {
-    e.consent = 'You must agree to the Privacy Policy and Terms of Service to continue.'
+    e.consent = 'You must agree to the Privacy Policy and Terms to continue.'
   }
 
   errors.value = e
@@ -233,10 +234,10 @@ async function submit() {
           class="back-btn"
           @click="router.back()"
         >
-          ← {{ t('Back') }}
+          ← {{ t('common.back') }}
         </button>
 
-        <h1>{{ t('Create your account') }}</h1>
+        <h1>{{ t('register.title') }}</h1>
 
         <form novalidate @submit.prevent="submit">
 
@@ -244,7 +245,7 @@ async function submit() {
           <div
             class="roles"
             role="radiogroup"
-            :aria-label="t('Account type')"
+            :aria-label="t('register.accountType')"
           >
             <button
               v-for="r in roles"
@@ -263,7 +264,7 @@ async function submit() {
 
             <TextField
               v-model="form.name"
-              :label="t('Full name')"
+              :label="t('register.fullName')"
               :error="errors.name"
             />
 
@@ -277,7 +278,7 @@ async function submit() {
 
             <TextField
               v-model="form.email"
-              :label="t('Email')"
+              :label="t('register.email')"
               type="email"
               :error="errors.email"
             />
@@ -285,7 +286,7 @@ async function submit() {
             <!-- Password -->
             <TextField
               v-model="form.password"
-              :label="t('Password')"
+              :label="t('register.password')"
               type="password"
               :error="errors.password"
             />
@@ -325,7 +326,7 @@ async function submit() {
             <!-- Confirm Password -->
             <TextField
               v-model="form.confirm"
-              :label="t('Confirm password')"
+              :label="t('register.confirmPassword')"
               type="password"
               :error="errors.confirm"
             />
@@ -364,14 +365,14 @@ async function submit() {
             class="submit-btn"
             :disabled="loading"
           >
-            {{ loading ? 'Creating account...' : t('Create account') }}
+            {{ loading ? 'Creating account...' : t('register.submit') }}
           </AppButton>
 
           <p class="muted foot">
-            {{ t('Have an account?') }}
+            {{ t('register.haveAccount') }}
 
             <RouterLink class="link" to="/login">
-              {{ t('Log in') }}
+              {{ t('register.logIn') }}
             </RouterLink>
           </p>
 

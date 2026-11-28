@@ -1,15 +1,11 @@
-
-
 <script setup>
 import { computed } from 'vue'
-import { useI18n } from 'vue-i18n'
 import PageHeader from '../../components/PageHeader.vue'
+import { lang } from '../../i18n'
 import { session } from '../../stores/session'
 import { badges } from '../../data/mock'
 
-const { locale } = useI18n({ useScope: 'global' })
-
-const isArabic = computed(() => locale.value === 'ar')
+const isArabic = computed(() => lang.value === 'ar')
 
 const stars = computed(() => Number(session.stars) || 0)
 

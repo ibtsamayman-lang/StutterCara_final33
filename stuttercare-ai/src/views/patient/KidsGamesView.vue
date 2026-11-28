@@ -1,19 +1,14 @@
-
-
 <script setup>
 import { computed, onBeforeUnmount, ref } from 'vue'
-import { useI18n } from 'vue-i18n'
 import PageHeader from '../../components/PageHeader.vue'
-import { setLanguage } from '../../i18n'
+import { lang as currentLang, setLanguage } from '../../i18n'
 import { session } from '../../stores/session'
 
-const { locale } = useI18n({ useScope: 'global' })
-
-const lang = computed(() => locale.value === 'ar' ? 'ar' : 'en')
+const lang = computed(() => (currentLang.value === 'ar' ? 'ar' : 'en'))
 const isArabic = computed(() => lang.value === 'ar')
 
 /* =====================================
-   1. ALL PAGE TRANSLATIONS
+1. ALL PAGE TRANSLATIONS
 ===================================== */
 
 const copy = computed(() => isArabic.value ? {
@@ -229,7 +224,7 @@ const copy = computed(() => isArabic.value ? {
 })
 
 /* =====================================
-   2. USER AGE - EXISTING SESSION
+2. USER AGE - EXISTING SESSION
 ===================================== */
 
 const savedAge = computed(() => {
@@ -257,7 +252,7 @@ const ageGroup = computed(() => {
 const ageGroupTitle = computed(() => copy.value[ageGroup.value])
 
 /* =====================================
-   3. GAME DATA
+3. GAME DATA
    All prompts have Arabic AND English.
 ===================================== */
 
@@ -899,7 +894,7 @@ const categories = [
 ]
 
 /* =====================================
-   4. PAGE AND GAME STATE
+4. PAGE AND GAME STATE
 ===================================== */
 
 const page = ref('categories')
@@ -938,8 +933,6 @@ const currentGame = computed(() =>
   gamesList.value.find(game => game.id === activeGame.value) ?? null
 )
 
-/* Filter the game content according to the child's age */
-
 const promptList = computed(() => {
   if (!currentGame.value) return []
 
@@ -952,8 +945,6 @@ const promptList = computed(() => {
 const currentPrompt = computed(() =>
   promptList.value[promptIndex.value] ?? null
 )
-
-/* Automatically change the displayed content with the language */
 
 const promptText = computed(() => {
   if (!currentPrompt.value) return ''
@@ -984,7 +975,7 @@ const progress = computed(() => {
 })
 
 /* =====================================
-   5. LANGUAGE SWITCHING
+5. LANGUAGE SWITCHING
 ===================================== */
 
 function changeLanguage(language) {
@@ -998,7 +989,7 @@ function changeLanguage(language) {
 }
 
 /* =====================================
-   6. AUDIO PLAYBACK
+6. AUDIO PLAYBACK
 ===================================== */
 
 function stopAudio() {
@@ -1020,8 +1011,6 @@ function speakPrompt() {
   const utterance = new SpeechSynthesisUtterance(promptText.value)
 
   utterance.lang = isArabic.value ? 'ar-EG' : 'en-US'
-
-  // A comfortable speaking speed for children
   utterance.rate = childAge.value <= 6 ? 0.75 : 0.85
   utterance.pitch = 1
 
@@ -1045,7 +1034,7 @@ function speakPrompt() {
 }
 
 /* =====================================
-   7. MICROPHONE AND SPEECH RECOGNITION
+7. MICROPHONE AND SPEECH RECOGNITION
 ===================================== */
 
 function startListening() {
@@ -1068,10 +1057,7 @@ function startListening() {
     const instance = new SpeechRecognition()
 
     recognition = instance
-
-    // Recognition language follows the selected game language
     instance.lang = isArabic.value ? 'ar-EG' : 'en-US'
-
     instance.continuous = false
     instance.interimResults = false
     instance.maxAlternatives = 1
@@ -1085,8 +1071,6 @@ function startListening() {
         event.results?.[0]?.[0]?.transcript ?? ''
 
       transcript.value = result
-
-      // Do not grade fluency or penalize speech differences.
       feedback.value = result
         ? copy.value.success
         : copy.value.retry
@@ -1143,7 +1127,7 @@ function stopListening() {
 }
 
 /* =====================================
-   8. GAME NAVIGATION
+8. GAME NAVIGATION
 ===================================== */
 
 function clearGameState() {
@@ -1250,7 +1234,7 @@ onBeforeUnmount(() => {
     <div class="age-info">
       <div>
         <strong>{{ ageGroupTitle }}</strong>
-        <p>{{ copy.older }}</p>
+        <p v-if="!savedAge">{{ copy.ageMissing }}</p>
       </div>
 
       <div v-if="!savedAge" class="age-picker">
@@ -1563,8 +1547,6 @@ onBeforeUnmount(() => {
   width: 100%;
 }
 
-/* LANGUAGE */
-
 .language-choice {
   display: flex;
   align-items: center;
@@ -1591,8 +1573,6 @@ onBeforeUnmount(() => {
   color: white;
   border-color: var(--brand);
 }
-
-/* AGE */
 
 .age-info {
   display: flex;
@@ -1633,8 +1613,6 @@ onBeforeUnmount(() => {
   color: var(--ink);
   font: inherit;
 }
-
-/* CATEGORIES */
 
 .section-area {
   display: flex;
@@ -1703,8 +1681,6 @@ onBeforeUnmount(() => {
   margin-top: auto;
 }
 
-/* PLAY AREA */
-
 .play-area {
   display: flex;
   flex-direction: column;
@@ -1745,8 +1721,6 @@ onBeforeUnmount(() => {
   font-size: 0.9rem;
 }
 
-/* PROGRESS */
-
 .progress-info {
   font-size: 0.9rem;
   color: var(--ink);
@@ -1766,8 +1740,6 @@ onBeforeUnmount(() => {
   background: var(--brand);
   transition: width 0.25s;
 }
-
-/* PROMPT */
 
 .instruction {
   max-width: 600px;
@@ -1800,8 +1772,6 @@ onBeforeUnmount(() => {
   color: var(--brand-deep);
 }
 
-/* ACTIONS */
-
 .game-actions,
 .navigation-actions {
   display: flex;
@@ -1815,8 +1785,6 @@ button:disabled {
   opacity: 0.6;
   cursor: not-allowed;
 }
-
-/* TRANSCRIPT AND FEEDBACK */
 
 .transcript,
 .feedback {
@@ -1842,8 +1810,6 @@ button:disabled {
   color: #5d5580;
 }
 
-/* FINISH */
-
 .finish-screen {
   display: flex;
   flex-direction: column;
@@ -1865,8 +1831,6 @@ button:disabled {
   padding: 35px 10px;
   color: var(--ink);
 }
-
-/* MOBILE */
 
 @media (max-width: 520px) {
   .category-grid,

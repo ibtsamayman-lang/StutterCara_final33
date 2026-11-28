@@ -7,9 +7,12 @@ import TextField from '../../components/TextField.vue'
 
 const router = useRouter()
 
-const rawApiUrl = (import.meta.env.VITE_API_URL || 'http://localhost:5000').replace(/\/+$/, '')
-const API_BASE = rawApiUrl.endsWith('/api') ? rawApiUrl : `${rawApiUrl}/api`
+// Backend API URL
+const API_BASE = (
+  import.meta.env.VITE_API_URL || 'http://localhost:5000/api'
+).replace(/\/+$/, '')
 
+// Account roles: Arabic and English
 const roles = computed(() => {
   const isArabic = lang.value === 'ar'
 
@@ -43,6 +46,7 @@ const errors = ref({})
 const loading = ref(false)
 const serverError = ref('')
 
+// Password strength requirements
 const passwordRules = computed(() => [
   {
     label: 'At least 8 characters',
@@ -67,7 +71,7 @@ const passwordRules = computed(() => [
 ])
 
 const isPasswordStrong = computed(() =>
-  passwordRules.value.every((rule) => rule.valid)
+  passwordRules.value.every(rule => rule.valid)
 )
 
 function validate() {
@@ -103,7 +107,7 @@ function validate() {
   }
 
   if (!form.consent) {
-    e.consent = t('Please accept the privacy policy to continue.')
+    e.consent = 'You must agree to the Privacy Policy and Terms of Service to continue.'
   }
 
   errors.value = e
@@ -149,6 +153,7 @@ async function submit() {
       )
     }
 
+    // Registration succeeded. Email verification is required before login.
     router.push({
       name: 'verify-email',
       query: {
@@ -168,8 +173,11 @@ async function submit() {
 </script>
 
 <template>
-  <div class="auth-split-page" :dir="lang === 'ar' ? 'rtl' : 'ltr'">
+  <div class="auth-split-page">
+
+    <!-- Left Sidebar -->
     <div class="auth-sidebar">
+
       <div class="brand-header">
         <span class="brand-title">StutterCare AI</span>
       </div>
@@ -212,10 +220,14 @@ async function submit() {
       <div class="sidebar-footer">
         <span class="footer-tag">AI Speech Engine</span>
       </div>
+
     </div>
 
+    <!-- Registration Form -->
     <div class="auth-form-container">
+
       <div class="auth-form-card">
+
         <button
           type="button"
           class="back-btn"
@@ -227,6 +239,8 @@ async function submit() {
         <h1>{{ t('Create your account') }}</h1>
 
         <form novalidate @submit.prevent="submit">
+
+          <!-- Account Roles -->
           <div
             class="roles"
             role="radiogroup"
@@ -246,6 +260,7 @@ async function submit() {
           </div>
 
           <div class="stack fields">
+
             <TextField
               v-model="form.name"
               :label="t('Full name')"
@@ -255,7 +270,7 @@ async function submit() {
             <TextField
               v-if="form.role === 'patient'"
               v-model="form.age"
-              :label="t('Age')"
+              label="Age"
               type="number"
               :error="errors.age"
             />
@@ -267,6 +282,7 @@ async function submit() {
               :error="errors.email"
             />
 
+            <!-- Password -->
             <TextField
               v-model="form.password"
               :label="t('Password')"
@@ -274,12 +290,15 @@ async function submit() {
               :error="errors.password"
             />
 
+            <!-- Password Requirements -->
             <div class="password-help" aria-live="polite">
+
               <p class="password-help-title">
                 Password must include:
               </p>
 
               <ul class="password-rules">
+
                 <li
                   v-for="(rule, index) in passwordRules"
                   :key="index"
@@ -291,6 +310,7 @@ async function submit() {
 
                   {{ rule.label }}
                 </li>
+
               </ul>
 
               <p
@@ -299,16 +319,20 @@ async function submit() {
               >
                 Strong password! All requirements are met.
               </p>
+
             </div>
 
+            <!-- Confirm Password -->
             <TextField
               v-model="form.confirm"
               :label="t('Confirm password')"
               type="password"
               :error="errors.confirm"
             />
+
           </div>
 
+          <!-- Privacy Consent -->
           <div class="consent-section">
             <label class="consent-label">
               <input
@@ -326,6 +350,7 @@ async function submit() {
             </p>
           </div>
 
+          <!-- Backend Error -->
           <div
             v-if="serverError"
             class="server-error"
@@ -349,9 +374,12 @@ async function submit() {
               {{ t('Log in') }}
             </RouterLink>
           </p>
+
         </form>
+
       </div>
     </div>
+
   </div>
 </template>
 
@@ -360,13 +388,11 @@ async function submit() {
   display: flex;
   min-height: 100vh;
   width: 100%;
-  overflow-x: hidden;
   background-color: #ffffff;
 }
 
 .auth-sidebar {
-  flex: 1 1 50%;
-  min-width: 0;
+  flex: 1;
   background: linear-gradient(135deg, #f7f3ff 0%, #ecdffc 100%);
   padding: 40px;
   display: flex;
@@ -515,9 +541,9 @@ async function submit() {
   font-size: 0.82rem;
 }
 
+/* Form */
 .auth-form-container {
-  flex: 1 1 50%;
-  min-width: 0;
+  flex: 1;
   display: flex;
   align-items: center;
   justify-content: center;
@@ -528,7 +554,7 @@ async function submit() {
 
 .auth-form-card {
   width: 100%;
-  max-width: 480px;
+  max-width: 460px;
   background: #ffffff;
   padding: 32px;
   border-radius: 24px;
@@ -557,24 +583,22 @@ h1 {
 
 .roles {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(110px, 1fr));
+  grid-template-columns: repeat(3, 1fr);
   gap: 8px;
   margin-bottom: 18px;
 }
 
 .roles button {
-  padding: 10px 8px;
+  padding: 10px 6px;
   border: 1px solid #e2d9f7;
   border-radius: 12px;
   background: #fff;
   color: #1e1540;
   font: inherit;
-  font-size: 0.8rem;
+  font-size: .8rem;
   font-weight: 700;
-  line-height: 1.25;
   cursor: pointer;
   transition: all 0.18s ease;
-  word-break: break-word;
 }
 
 .roles button.on {
@@ -587,6 +611,7 @@ h1 {
   margin-bottom: 20px;
 }
 
+/* Password requirements styling */
 .password-help {
   background: #fbfaff;
   border: 1px solid #e2d9f7;

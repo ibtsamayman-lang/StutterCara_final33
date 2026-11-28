@@ -5,6 +5,7 @@ import cors from "cors";
 import helmet from "helmet";
 import { config } from "./config.js";
 import { rateLimit } from "./middleware/rateLimit.js";
+
 import authRoutes from "./routes/auth.js";
 import patientsRoutes from "./routes/patients.js";
 import sessionsRoutes from "./routes/sessions.js";
@@ -13,50 +14,41 @@ import resultsRoutes from "./routes/results.js";
 import plansRoutes from "./routes/plans.js";
 import checkinsRoutes from "./routes/checkins.js";
 import adminRoutes from "./routes/admin.js";
-import ttsRoutes from "./routes/tts.js";
+import arkanRoutes from "./routes/arkan.js";
 
 if (config.dnsServers.length) dns.setServers(config.dnsServers);
 
-const allowedOrigins = new Set([
-  ...(config.clientOrigins || []).map((o) => o.trim().replace(/\/+$/, "")),
-  "https://stuttercareai.vercel.app",
-  "https://stuttercareai-git-main-stutter-care-ai.vercel.app",
-]);
-
-const isAllowedOrigin = (origin) => {
-  if (!origin) return true;
-  const normalized = origin.trim().replace(/\/+$/, "");
-  if (allowedOrigins.has(normalized)) return true;
-  try {
-    const { hostname, protocol } = new URL(normalized);
-    if (protocol === "https:" && hostname.endsWith(".vercel.app")) {
-      return true;
-    }
-  } catch {
-    return false;
-  }
-  return false;
-};
-
 export const app = express();
-app.set("trust proxy", 1); // correct client IP behind Render / Railway / Nginx
+
+app.set("trust proxy", 1);
 app.disable("x-powered-by");
+
 app.use(helmet());
+
 app.use(
   cors({
     origin: (origin, cb) => {
-      if (isAllowedOrigin(origin)) {
-        return cb(null, true);
-      }
-      return cb(new Error(`CORS blocked for origin: ${origin}`));
+      if (!origin) return cb(null, true);
+
+      const allowed =
+        config.clientOrigins.includes(origin) ||
+        origin.endsWith(".vercel.app");
+
+      cb(null, allowed);
     },
-    credentials: true,
   })
 );
+
 app.use(express.json({ limit: "100kb" }));
+
 app.use("/api", rateLimit({ windowMs: 60_000, max: 300 }));
 
-app.get("/api/health", (_req, res) => res.json({ status: "ok" }));
+// Health check
+app.get("/api/health", (_req, res) => {
+  res.json({ status: "ok" });
+});
+
+// Existing API routes
 app.use("/api/auth", authRoutes);
 app.use("/api/patients", patientsRoutes);
 app.use("/api/sessions", sessionsRoutes);
@@ -64,30 +56,50 @@ app.use("/api/results", resultsRoutes);
 app.use("/api/plans", plansRoutes);
 app.use("/api/checkins", checkinsRoutes);
 app.use("/api/admin", adminRoutes);
-app.use("/api/tts", ttsRoutes);
 app.use("/api/users", usersRoutes);
 
-app.use("/api", (_req, res) => res.status(404).json({ message: "Not found" }));
+// Arkan AI routes
+app.use("/api/arkan", arkanRoutes);
 
-// Last-resort error handler (Express 5 forwards async errors here).
-// eslint-disable-next-line no-unused-vars
-app.use((err, _req, res, _next) => {
-  if (err.message?.startsWith("CORS blocked")) {
-    return res.status(403).json({ message: err.message });
-  }
-  if (err.type === "entity.parse.failed") return res.status(400).json({ message: "Invalid JSON" });
-  if (err.type === "entity.too.large") return res.status(413).json({ message: "Request too large" });
-  console.error("UNHANDLED:", err);
-  res.status(500).json({ message: config.isProd ? "Something went wrong" : err.message });
+// Not found
+app.use("/api", (_req, res) => {
+  res.status(404).json({ message: "Not found" });
 });
 
+// Global error handler
+// eslint-disable-next-line no-unused-vars
+app.use((err, _req, res, _next) => {
+  if (err.type === "entity.parse.failed") {
+    return res.status(400).json({ message: "Invalid JSON" });
+  }
+
+  if (err.type === "entity.too.large") {
+    return res.status(413).json({ message: "Request too large" });
+  }
+
+  console.error("UNHANDLED:", err);
+
+  res.status(500).json({
+    message: config.isProd
+      ? "Something went wrong"
+      : err.message,
+  });
+});
+
+// Start server
 if (process.env.NODE_ENV !== "test") {
   mongoose
-    .connect(config.mongoUri, { serverSelectionTimeoutMS: 10_000 })
+    .connect(config.mongoUri, {
+      serverSelectionTimeoutMS: 10_000,
+    })
     .then(async () => {
       console.log("MongoDB connected");
-      await mongoose.model("User").syncIndexes(); // creates the 7-day cleanup index
-      app.listen(config.port, () => console.log(`Server running on port ${config.port}`));
+
+      await mongoose.model("User").syncIndexes();
+
+      app.listen(config.port, () => {
+        console.log(`Server running on port ${config.port}`);
+      });
     })
     .catch((err) => {
       console.error("DB connection failed:", err.message);

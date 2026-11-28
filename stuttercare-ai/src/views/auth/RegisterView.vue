@@ -360,11 +360,13 @@ async function submit() {
   display: flex;
   min-height: 100vh;
   width: 100%;
+  overflow-x: hidden;
   background-color: #ffffff;
 }
 
 .auth-sidebar {
-  flex: 1;
+  flex: 1 1 50%;
+  min-width: 0;
   background: linear-gradient(135deg, #f7f3ff 0%, #ecdffc 100%);
   padding: 40px;
   display: flex;
@@ -514,7 +516,8 @@ async function submit() {
 }
 
 .auth-form-container {
-  flex: 1;
+  flex: 1 1 50%;
+  min-width: 0;
   display: flex;
   align-items: center;
   justify-content: center;
@@ -525,7 +528,7 @@ async function submit() {
 
 .auth-form-card {
   width: 100%;
-  max-width: 460px;
+  max-width: 480px;
   background: #ffffff;
   padding: 32px;
   border-radius: 24px;
@@ -554,22 +557,24 @@ h1 {
 
 .roles {
   display: grid;
-  grid-template-columns: repeat(3, 1fr);
+  grid-template-columns: repeat(auto-fit, minmax(110px, 1fr));
   gap: 8px;
   margin-bottom: 18px;
 }
 
 .roles button {
-  padding: 10px 6px;
+  padding: 10px 8px;
   border: 1px solid #e2d9f7;
   border-radius: 12px;
   background: #fff;
   color: #1e1540;
   font: inherit;
-  font-size: .8rem;
+  font-size: 0.8rem;
   font-weight: 700;
+  line-height: 1.25;
   cursor: pointer;
   transition: all 0.18s ease;
+  word-break: break-word;
 }
 
 .roles button.on {
